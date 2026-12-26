@@ -5,9 +5,7 @@ import (
 	"bufio"
 	"context"
 	"fmt"
-	"strconv"
 	"strings"
-	"time"
 
 	"github.com/timelinize/timelinize/timeline"
 	"go.uber.org/zap"
@@ -70,16 +68,30 @@ func (i *Importer) FileImport(_ context.Context, dirEntry timeline.DirEntry, par
 	var messages []*timeline.Graph
 	recipients := make(map[string]timeline.Entity)
 
+	// Read every header before importing anything, because whether the dates are
+	// MM/DD or DD/MM can only be told from the chat as a whole
+	var lines []string
+	var headers []messageHeader
 	for scanner.Scan() {
-		messageLine := scanner.Text()
+		line := scanner.Text()
 
-		h, ok := parseMessageHeader([]byte(messageLine))
-		if !ok {
-			// Ignore lines that don't look like messages
+		h, ok := parseMessageHeader([]byte(line))
+		if !ok || h.Name == "" {
+			// Ignore lines that don't look like messages, and WhatsApp's own notices
 			continue
 		}
+		lines = append(lines, line)
+		headers = append(headers, h)
+	}
+	if err := scanner.Err(); err != nil {
+		return fmt.Errorf("unable to scan chats file: %w", err)
+	}
+	monthFirst := isMonthFirst(headers)
 
-		timestamp, err := parseTime(h.Date, h.Time)
+	for i, messageLine := range lines {
+		h := headers[i]
+
+		timestamp, err := parseTime(h.Date, h.Time, monthFirst)
 		if err != nil {
 			return err
 		}
@@ -99,7 +111,7 @@ func (i *Importer) FileImport(_ context.Context, dirEntry timeline.DirEntry, par
 
 		var attachment *timeline.Item
 		// If a line has an attachment the final \x200E separated column is always about that attachment
-		if h.HasLRO {
+		if h.HasLRO && len(content) > 1 {
 			attachment = attachmentToItem(content[len(content)-1], timestamp, owner, dirEntry)
 			content = content[:len(content)-1]
 		}
@@ -116,7 +128,7 @@ func (i *Importer) FileImport(_ context.Context, dirEntry timeline.DirEntry, par
 		// However, for non-image files, this part of the line often includes the original filename instead, which we don't want to keep
 		var messageText string
 		if attachment == nil {
-			messageText = strings.TrimSpace(content[0])
+			messageText = stripEditedSuffix(strings.TrimSpace(content[0]))
 
 			if pollMessage, pollMeta, isPoll := extractPoll(content); isPoll {
 				messageText = pollMessage
@@ -126,8 +138,10 @@ func (i *Importer) FileImport(_ context.Context, dirEntry timeline.DirEntry, par
 				message.Item.Metadata = locationMeta
 			}
 
-			// Skip messages that have no content & no attachment
-			if messageText == "" {
+			// Skip messages that have no content, no attachment, or are
+			// just a placeholder WhatsApp inserted for content this
+			// export variant doesn't include (eg. a deleted message)
+			if messageText == "" || isPlaceholderOnlyMessage(messageText) {
 				continue
 			}
 
@@ -146,10 +160,6 @@ func (i *Importer) FileImport(_ context.Context, dirEntry timeline.DirEntry, par
 		messages = append(messages, message)
 	}
 
-	if err := scanner.Err(); err != nil {
-		return fmt.Errorf("unable to scan chats file: %w", err)
-	}
-
 	// Mark all messages as being sent to the non-sender entities encountered so far
 	// Note: If there is a silent member of the group, there's no way to know they are present from WhatsApp's exports
 	for _, message := range messages {
@@ -162,36 +172,6 @@ func (i *Importer) FileImport(_ context.Context, dirEntry timeline.DirEntry, par
 	}
 
 	return nil
-}
-
-func parseTime(dateStr, timeStr string) (time.Time, error) {
-	// Add seconds if missing
-	if len(timeStr) == len("15:04") {
-		timeStr += ":00"
-	}
-
-	yearAtEnd := true
-	sep := dateStr[2:3]
-	if _, err := strconv.Atoi(sep); err == nil {
-		yearAtEnd = false
-		sep = dateStr[4:5]
-		if _, err := strconv.Atoi(sep); err == nil {
-			return time.Time{}, fmt.Errorf("unable to convert '%s %s' into a time", dateStr, timeStr)
-		}
-	}
-
-	var format string
-	if yearAtEnd {
-		format = fmt.Sprintf("02%s01%s2006 15:04:05", sep, sep)
-	} else {
-		format = fmt.Sprintf("2006%s01%s02 15:04:05", sep, sep)
-	}
-
-	timestamp, err := time.Parse(format, dateStr+" "+timeStr)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("unable to convert '%s %s' into a time", dateStr, timeStr)
-	}
-	return timestamp, nil
 }
 
 const (

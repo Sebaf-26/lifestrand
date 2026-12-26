@@ -1,0 +1,61 @@
+{{define "top"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<meta name="robots" content="noindex">
+	<meta name="referrer" content="no-referrer">
+	<title>{{.Title}}{{if gt .Total 1}}, page {{.Number}}{{end}}{{with .Name}} - {{.}}{{end}}</title>
+	<link rel="stylesheet" href="{{.Pages}}style.css">
+	<script src="{{.Pages}}script.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#content">Skip to the content</a>
+<header>
+	<a class="home" href="{{.Root}}Open%20this%20first.html"{{if eq .Section "start"}} aria-current="page"{{end}}>{{if .Name}}{{.Name}}{{else}}Start{{end}}</a>
+	<nav aria-label="Main">
+		{{- $p := .}}
+		{{- range .Menu}}
+		<a href="{{$p.Pages}}{{.Page}}"{{if eq .Page $p.Section}} aria-current="true"{{end}}>{{.Title}}</a>
+		{{- end}}
+		<a href="{{.Pages}}search.html"{{if eq .Section "search.html"}} aria-current="true"{{end}}>Search</a>
+		<a href="{{.Pages}}about.html"{{if eq .Section "about.html"}} aria-current="true"{{end}}>About this archive</a>
+	</nav>
+</header>
+<main id="content" tabindex="-1">
+{{- with .Up}}
+<p class="up"><a href="{{.Page}}">&larr; {{.Title}}</a></p>
+{{- end}}
+{{end}}
+
+{{define "bottom"}}
+</main>
+</body>
+</html>
+{{end}}
+
+{{define "pager"}}{{if gt .Total 1}}
+<nav class="pager" aria-label="Pages">
+	{{if .Previous}}<a href="{{.Previous}}">&larr; Previous page</a>{{end}}
+	<span>Page {{.Number}} of {{.Total}}</span>
+	{{if .Next}}<a href="{{.Next}}">Next page &rarr;</a>{{end}}
+</nav>
+{{end}}{{end}}
+
+{{define "attachment"}}
+{{- if .Missing}}<p class="missing">{{if .Name}}The file {{.Name}}{{else}}A file{{end}} belongs here, but the archive does not have it.</p>
+{{- else if eq .Kind "photo"}}<a class="picture" href="{{.View}}">{{if .Preview}}<img src="{{.Preview}}" alt="{{.Alt}}" loading="lazy">{{else}}{{.Name}}{{end}}</a>
+{{- else if eq .Kind "video"}}<video src="{{.Href}}" controls preload="none"{{with .Preview}} poster="{{.}}"{{end}} aria-label="{{.Alt}}"></video><p class="small"><a href="{{.Href}}">Open {{.Name}}</a></p>
+{{- else if eq .Kind "audio"}}<audio src="{{.Href}}" controls preload="none" aria-label="{{.Alt}}"></audio><p class="small"><a href="{{.Href}}">Open {{.Name}}</a></p>
+{{- else}}<p><a href="{{.Href}}">{{.Name}}</a> <span class="small">({{.Size}})</span></p>
+{{- end}}{{end}}
+
+{{define "body"}}
+{{- with .Text}}<div class="text">{{.}}</div>{{end}}
+{{- if and .Caption (ne .Caption .Text)}}<div class="text">{{.Caption}}</div>{{end}}
+{{- with .Where}}<p>Place: {{.}}</p>{{end}}
+{{- with .URL}}<p><a href="{{.}}" rel="noopener noreferrer">{{.}}</a></p>{{end}}
+{{- with .Formatted}}<p class="small"><a href="{{.}}">See it with its original formatting</a></p>{{end}}
+{{- with .Files}}<div class="files">{{range .}}<div>{{template "attachment" .}}</div>{{end}}</div>{{end}}
+{{- range .Reactions}}<p class="reaction">{{.}}</p>{{end}}
+{{- end}}

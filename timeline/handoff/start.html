@@ -1,0 +1,23 @@
+{{template "top" .}}
+<h1>{{if .Name}}{{.Name}}{{else}}An archive{{end}}</h1>
+<p class="lead">This archive was saved on {{.Info.Created.Format "January 2, 2006"}}.{{if .Info.FirstYear}} What is in it is from {{.Info.FirstYear}}{{if ne .Info.FirstYear .Info.LastYear}} to {{.Info.LastYear}}{{end}}.{{end}} Choose what you would like to look at.</p>
+{{- $p := .}}
+<ul class="sections">
+	{{- range .Menu}}
+	<li><a href="{{$p.Pages}}{{.Page}}"><strong>{{.Title}}</strong><span>{{.Summary}}</span></a></li>
+	{{- end}}
+	<li><a href="{{.Pages}}search.html"><strong>Search</strong><span>Look for a name, a place, or a word</span></a></li>
+</ul>
+<div class="notice">
+	<h2>Please keep this private</h2>
+	<p>This folder is not locked. Anyone who has it can open and read everything in it, including messages and email.</p>
+</div>
+<h2>Good to know</h2>
+<ul>
+	<li>The original photos and other files are in this same folder, next to this page, sorted by year{{if .Info.Folders}} or in the folders they came in{{end}}. You can copy them, print them, or add them to your own photo app.</li>
+	<li>Keep everything in this folder together. These pages stop working if parts of it are moved.</li>
+	<li>It works without the Internet, and nothing you do here is sent to anyone.</li>
+	<li>Keep a second copy somewhere else, such as on another drive.</li>
+</ul>
+<p><a href="{{.Pages}}about.html">What is in this archive, and what is not</a></p>
+{{template "bottom" .}}

@@ -99,6 +99,27 @@ const app = {
 	CancelJobs(repo_id, job_ids) {
 		return post("/api/cancel-jobs", { repo_id, job_ids });
 	},
+	CreateHandoffPackage(repo_id, destination) {
+		return post("/api/create-handoff-package", { repo_id, destination });
+	},
+	HandoffInfo(repo_id) {
+		return post("/api/handoff-info", { repo_id });
+	},
+	HandoffResult(repo_id, job_id) {
+		return post("/api/handoff-result", { repo_id, job_id });
+	},
+	PersonalFolders(repo_id) {
+		return post("/api/personal-folders", { repo_id });
+	},
+	CheckPersonalFolder(repo_id, path) {
+		return post("/api/check-personal-folder", { repo_id, path });
+	},
+	AddPersonalFolder(repo_id, path, name) {
+		return post("/api/add-personal-folder", { repo_id, path, name });
+	},
+	PersonalFolderResult(repo_id, job_id) {
+		return post("/api/personal-folder-result", { repo_id, job_id });
+	},
 	ChangeSettings(settings) {
 		return post("/api/change-settings", settings);
 	},
@@ -156,6 +177,9 @@ const app = {
 	},
 	PauseJob(repo_id, job_id) {
 		return post("/api/pause-job", { repo_id, job_id });
+	},
+	PhoneRegions() {
+		return get("/api/phone-regions");
 	},
 	PlanImport(params) {
 		return post("/api/plan-import", params);
@@ -394,6 +418,7 @@ async function openRepository(repoPath, createIfNotExist) {
 	tlz.openRepos.push(repo);
 	await updateRepoOwners(true);
 	await updateItemClasses(true);
+	renderUnfinishedJobsInNav(repo);
 	return repo;
 }
 

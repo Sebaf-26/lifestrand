@@ -91,6 +91,7 @@ function assignJobElements(containerElem, job) {
 		.job-progress-text,
 		.job-progress-text-detailed,
 		.job-message,
+		.job-result-message,
 		.job-status-indicator,
 		.job-status-dot,
 		.job-status,
@@ -208,6 +209,27 @@ function jobProgressUpdate(job) {
 					<path stroke="none" d="M0 0h24v24H0z" fill="none" />
 					<path
 						d="M16 18a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm0 -12a2 2 0 0 1 2 2a2 2 0 0 1 2 -2a2 2 0 0 1 -2 -2a2 2 0 0 1 -2 2zm-7 12a6 6 0 0 1 6 -6a6 6 0 0 1 -6 -6a6 6 0 0 1 -6 6a6 6 0 0 1 6 6z" />
+				</svg>`;
+		}
+	}
+	else if (job.type == "handoff")
+	{
+		for (const elem of $$(`.job-title.job-id-${job.id}`)) {
+			elem.innerText = "Make a package";
+		}
+		for (const elem of $$(`.job-name.job-id-${job.id}`)) {
+			elem.innerText = "Package";
+		}
+		for (const elem of $$(`.job-icon.job-id-${job.id}`)) {
+			elem.innerHTML = `
+				<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+					stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+					class="icon icon-tabler icons-tabler-outline icon-tabler-package">
+					<path stroke="none" d="M0 0h24v24H0z" fill="none" />
+					<path d="M12 3l8 4.5v9l-8 4.5l-8 -4.5v-9l8 -4.5" />
+					<path d="M12 12l8 -4.5" />
+					<path d="M12 12v9" />
+					<path d="M12 12l-8 -4.5" />
 				</svg>`;
 		}
 	}
@@ -550,7 +572,12 @@ function jobProgressUpdate(job) {
 
 	// message
 	for (const elem of $$(`.job-message.job-id-${job.id}`)) {
-		elem.innerText = job.message || "";
+		elem.innerText = job.state == "succeeded" ? "" : job.message || "";
+	}
+	// a job that is done only has a message if there's something the user should know
+	for (const elem of $$(`.job-result-message.job-id-${job.id}`)) {
+		elem.innerText = job.state == "succeeded" ? job.message || "" : "";
+		elem.classList.toggle('d-none', !elem.innerText);
 	}
 }
 

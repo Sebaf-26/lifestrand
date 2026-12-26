@@ -1,0 +1,15 @@
+{{template "top" .}}
+<h1>{{.Title}}</h1>
+<p>Choose an email to open it.</p>
+{{template "pager" .}}
+{{- range .Content}}
+<details class="email" id="{{.ID}}">
+	<summary><strong>{{if .Title}}{{.Title}}{{else}}No subject{{end}}</strong><span>{{if .Author}}{{.Author}}{{else}}Unknown sender{{end}}{{with .To}} to {{.}}{{end}}</span><span>{{if .Date}}{{.Date}}{{else}}No date{{end}}</span></summary>
+	<div>
+		{{- with .Cc}}<p class="small">Copied to {{.}}</p>{{end}}
+		{{template "body" .}}
+	</div>
+</details>
+{{- end}}
+{{template "pager" .}}
+{{template "bottom" .}}

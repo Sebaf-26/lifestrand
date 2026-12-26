@@ -1302,3 +1302,156 @@
 		display: none;
 	}
 }
+
+/* printed steps; sizes are in points because this is only for paper */
+.handout-workshop {
+	position: absolute;
+	top: 0;
+	left: -2000px;
+	width: 960px;
+}
+
+.handout {
+	display: none;
+}
+
+@page handout {
+	margin: 0.7in;
+}
+
+@media print {
+	body:has(> .handout) > :not(.handout) {
+		display: none !important;
+	}
+
+	.handout {
+		display: block;
+		page: handout;
+		background: #fff;
+		color: #000;
+		font-size: 14pt;
+		line-height: 1.45;
+		print-color-adjust: exact;
+		-webkit-print-color-adjust: exact;
+	}
+
+	.handout section + section {
+		break-before: page;
+	}
+
+	.handout section > h1 {
+		margin: 0 0 10pt;
+		font-size: 26pt;
+		line-height: 1.2;
+	}
+
+	.handout-step > h2 {
+		margin: 0 0 12pt;
+		padding-bottom: 4pt;
+		border-bottom: 2pt solid #14283d;
+		font-size: 20pt;
+	}
+
+	.handout section > p,
+	.handout-step > p,
+	.handout-box p {
+		margin: 0 0 10pt;
+	}
+
+	.handout ul {
+		margin: 4pt 0 0;
+		padding-left: 18pt;
+	}
+
+	.handout-box {
+		margin: 0 0 14pt;
+		padding: 10pt 14pt;
+		border: 1.5pt solid #14283d;
+		border-radius: 6pt;
+		break-inside: avoid;
+	}
+
+	/* the first page is for reading before one sits down at the computer */
+	.handout-box + .handout-step {
+		break-before: page;
+	}
+
+	.handout-step {
+		padding-top: 10pt;
+		break-inside: avoid;
+	}
+
+	.handout-instruction {
+		display: flex;
+		align-items: center;
+		gap: 10pt;
+		margin-bottom: 6pt;
+		font-size: 17pt;
+		line-height: 1.25;
+	}
+
+	.handout-number {
+		flex: none;
+		width: 30pt;
+		height: 30pt;
+		border-radius: 50%;
+		background: #14283d;
+		color: #fff;
+		font-weight: 600;
+		line-height: 30pt;
+		text-align: center;
+	}
+
+	.handout-check {
+		flex: none;
+		margin-left: auto;
+		font-size: 13pt;
+	}
+
+	.handout-check::before {
+		content: '';
+		display: inline-block;
+		width: 16pt;
+		height: 16pt;
+		margin-right: 6pt;
+		border: 1.5pt solid #000;
+		vertical-align: middle;
+	}
+
+	.handout-picture {
+		position: relative;
+		width: 640px;
+		height: 300px;
+		margin: 0 0 12pt;
+		border: 1pt solid #6b7785;
+		border-radius: 6pt;
+		overflow: hidden;
+
+		/* keeps a page break from cutting through the drawing */
+		contain: size;
+	}
+
+	.handout-picture-address {
+		height: 43px;
+	}
+
+	.handout-line {
+		height: 30pt;
+		border-bottom: 1pt solid #000;
+	}
+
+	.handout table {
+		width: calc(100% - 2pt);
+		table-layout: fixed;
+		margin-bottom: 16pt;
+		border-collapse: collapse;
+	}
+
+	.handout th,
+	.handout td {
+		height: 48pt;
+		padding: 4pt 8pt;
+		border: 1pt solid #000;
+		text-align: left;
+	}
+}

@@ -57,3 +57,5 @@ on('change', '#archive-checklist input', event => {
 on('hidden.bs.tab', '.archive-guide [data-bs-toggle=tab]', () => guideDemos.forEach(demo => demo.pause()));
 
 on('click', '#print-guide', () => window.print());
+
+on('click', '.archive-guide [data-handout]', event => printHandout([event.target.closest('[data-handout]').dataset.handout]));

@@ -12,6 +12,10 @@
 //   on, off  what gains or loses the "on" class after the click (optional lists); an
 //            element with a data-group takes it from the others in its group
 //   length   how long the beat lasts, in milliseconds (optional)
+//   picture  true if the printed step should show this beat; without it, a step is
+//            printed with its last click (optional)
+//
+// "more" is extra help that is only in the printed steps (see guide-handout.js).
 //
 // The Google screens follow pictures of Google Takeout from May 2026, and the
 // sign-in page as it was in December 2026.
@@ -38,6 +42,9 @@ function googleSelect(id, label, value, choices) {
 
 const archiveDemos = {
 	google: {
+		title: 'Get your copy from Google',
+		covers: 'This covers Gmail, Google Photos, contacts, calendars, Drive and YouTube.',
+		wait: 'Asking takes about 10 minutes. Google then needs from a few minutes to a few days. After that, you have about 7 days to download your copy.',
 		screens: {
 			email: `
 				<div class="g-signin">
@@ -122,42 +129,42 @@ const archiveDemos = {
 				</div>`
 		},
 		steps: [
-			{ n: 1, caption: 'Go to takeout.google.com', beats: [
+			{ n: 1, caption: 'Go to takeout.google.com', more: 'Open the web browser that you normally use. Click in the long box at the very top, type takeout.google.com and press Enter.', beats: [
 				{ screen: 'blank', target: 'address', type: 'takeout.google.com' }
 			] },
-			{ n: 1, caption: 'Sign in with your own account', beats: [
-				{ screen: 'email', target: 'email-next', length: 4000 },
+			{ n: 1, caption: 'Sign in with your own account', more: 'Type your email address and click “Next”. Then type your password and click “Next” again. Google may send a code to your phone. Type it in when you are asked.', beats: [
+				{ screen: 'email', target: 'email-next', length: 4000, picture: true },
 				{ screen: 'password', target: 'password-next', length: 4000 }
 			] },
-			{ n: 2, caption: 'Most boxes are already ticked. Leave them as they are.', beats: [
+			{ n: 2, caption: 'Most boxes are already checked. Leave them as they are.', more: 'You will see a long list of everything Google keeps for you. There is nothing to change here.', beats: [
 				{ screen: 'list' }
 			] },
-			{ n: 3, caption: 'Scroll to the bottom and click “Next step”', beats: [
+			{ n: 3, caption: 'Scroll to the bottom and click “Next step”', more: 'The list is long, so keep going until you reach the end of it.', beats: [
 				{ screen: 'list', scroll: 745, target: 'next' }
 			] },
-			{ n: 4, caption: 'Under “Transfer to”, choose “Send download link via email”', beats: [
+			{ n: 4, caption: 'Under “Transfer to”, choose “Send download link via email”', more: 'Click the box under “Transfer to”. A short list opens. Click the first line in it. This may already be chosen.', beats: [
 				{ screen: 'options', target: 'send', on: ['send-menu'], length: 3900 },
 				{ screen: 'options', target: 'send-0', on: ['send-value-0'], off: ['send-menu'], length: 4800 }
 			] },
-			{ n: 5, caption: 'Choose “Export once”', beats: [
+			{ n: 5, caption: 'Choose “Export once”', more: 'Click the small circle beside it.', beats: [
 				{ screen: 'options', target: 'once', on: ['once'] }
 			] },
-			{ n: 6, caption: 'For file type, choose “.zip”', beats: [
+			{ n: 6, caption: 'For file type, choose “.zip”', more: 'Click the box under “File type” and choose “.zip”. This may already be chosen.', beats: [
 				{ screen: 'options', scroll: 230, target: 'type', on: ['type-menu'], length: 3900 },
 				{ screen: 'options', scroll: 230, target: 'type-0', on: ['type-value-0'], off: ['type-menu'], length: 4800 }
 			] },
-			{ n: 7, caption: 'For file size, choose “50 GB”', beats: [
+			{ n: 7, caption: 'For file size, choose “50 GB”', more: 'Click the box under “File size” and choose “50 GB”. This keeps your photos and albums together in fewer files.', beats: [
 				{ screen: 'options', scroll: 437, target: 'size', on: ['size-menu'], length: 3900 },
 				{ screen: 'options', scroll: 437, target: 'size-4', on: ['size-value-4'], off: ['size-menu'], length: 4800 }
 			] },
-			{ n: 8, caption: 'Click “Create export”', beats: [
+			{ n: 8, caption: 'Click “Create export”', more: 'Google now starts making your copy. You may be asked for your password again. When the page says “Export progress”, you can close it.', beats: [
 				{ screen: 'options', scroll: 437, target: 'create', length: 4000 },
 				{ screen: 'progress', length: 3500 }
 			] },
-			{ n: 1, part: 'Download it', caption: 'Later, click the blue button in Google’s email', beats: [
+			{ n: 1, part: 'Download it', caption: 'Later, click the blue button in Google’s email', more: 'The email can take from a few minutes to a few days. The button may say “Manage Google Takeout request” or “Download archive”. Only click it if you asked for a copy yourself.', beats: [
 				{ screen: 'mail', address: 'Your email', target: 'manage' }
 			] },
-			{ n: 2, part: 'Download it', caption: 'Download every file. There may be more than one.', beats: [
+			{ n: 2, part: 'Download it', caption: 'Download every file. There may be more than one.', more: 'You have about 7 days. Click “Download” beside every part, and wait for each one to finish.', beats: [
 				{ screen: 'files', address: 'takeout.google.com', target: 'file-1', on: ['file-1'], length: 4000 },
 				{ screen: 'files', target: 'file-2', on: ['file-2'] }
 			] }
@@ -235,7 +242,7 @@ function metaValues(id, before, after) {
 	return `<em class="g-value on" data-group="${id}-value">${before}</em><em class="g-value" data-group="${id}-value" data-el="${id}-value">${after}</em>`;
 }
 
-function metaExport(company) {
+function metaExport(company, wayBack) {
 	const permissions = `
 		<h1>Your information and permissions</h1>
 		${metaRows([['Export your information', 'export'], ['Access your information'], ['Search history'], ['Your activity off Meta technologies'], ['Manage contacts']])}`;
@@ -288,56 +295,62 @@ function metaExport(company) {
 				</div>`)
 		},
 		steps: [
-			{ n: 3, caption: 'Click “Meta Account”. Yours may say “Accounts Center”.', beats: [
+			{ n: 3, caption: 'Click “Meta Account”. Yours may say “Accounts Center”.', more: 'It is in a box on the left side of the page. Both names lead to the same place.', beats: [
 				{ screen: 'settings', target: 'account' }
 			] },
-			{ n: 3, caption: 'Click “Your information and permissions”', beats: [
+			{ n: 3, caption: 'Click “Your information and permissions”', more: 'It is in the list on the left.', beats: [
 				{ screen: 'account', target: 'permissions' }
 			] },
-			{ n: 4, caption: 'Click “Export your information”, then “Create export”', beats: [
-				{ screen: 'permissions', target: 'export', length: 4000 },
-				{ screen: 'create', target: 'create' }
+			{ n: 4, caption: 'Click “Export your information”', more: 'It is a line in the list. Some screens say “Download your information” instead.', beats: [
+				{ screen: 'permissions', target: 'export', length: 4500 }
 			] },
-			{ n: 5, caption: `Choose your ${company} profile`, beats: [
+			{ n: 4, caption: 'Click “Create export”', more: 'A small window opens, with a blue “Create export” button in it.', beats: [
+				{ screen: 'create', target: 'create', length: 4500 }
+			] },
+			{ n: 5, caption: `Choose your ${company} profile`, more: 'Click the line with your name on it. If you see a “Next” button, click that too.', beats: [
 				{ screen: 'profile', target: 'profile' }
 			] },
-			{ n: 6, caption: 'Choose “Export to device”', beats: [
+			{ n: 6, caption: 'Choose “Export to device”', more: 'This means your copy is saved on your own computer.', beats: [
 				{ screen: 'where', target: 'device' }
 			] },
-			{ n: 7, caption: 'Keep all available information', beats: [
+			{ n: 7, caption: 'Keep all available information', more: 'The next window has four settings to check. The first is “Customize information”. It should say “All available information”. If it does, leave it alone.', beats: [
 				{ screen: 'confirm', length: 4000 }
 			] },
-			{ n: 7, caption: 'Change the date range to “All time”, then click “Save”', beats: [
+			{ n: 7, caption: 'Change the date range to “All time”, then click “Save”', more: 'Click “Date range”. Scroll down the list, click “All time”, and click “Save”. If you skip this, you only get the last year.', beats: [
 				{ screen: 'confirm', target: 'date', length: 4000 },
 				{ screen: 'dates', scroll: 205, target: 'dates-6', on: ['dates-6'], length: 4000 },
 				{ screen: 'dates', scroll: 205, target: 'dates-save', on: ['date-value'], length: 4000 }
 			] },
-			{ n: 7, caption: 'Change the format to “JSON”, then click “Save”', beats: [
+			{ n: 7, caption: 'Change the format to “JSON”, then click “Save”', more: 'Click “Format”, click “JSON”, and click “Save”. JSON is the kind of file that keeps the most detail. If your copy has already come as HTML, keep it. The Legacy Organizer can read that too.', beats: [
 				{ screen: 'confirm', target: 'format', length: 4000 },
 				{ screen: 'formats', target: 'formats-1', on: ['formats-1'], length: 4000 },
 				{ screen: 'formats', target: 'formats-save', on: ['format-value'], length: 4000 }
 			] },
-			{ n: 7, caption: 'Change the media quality to “Higher quality”', beats: [
+			{ n: 7, caption: 'Change the media quality to “Higher quality”', more: 'Click “Media quality”, click “Higher quality”, and click “Save”. This gives you the best version of your photos and videos.', beats: [
 				{ screen: 'confirm', target: 'quality', length: 4000 },
 				{ screen: 'qualities', target: 'qualities-0', on: ['qualities-0'], length: 4000 },
 				{ screen: 'qualities', target: 'qualities-save', on: ['quality-value'], length: 4000 }
 			] },
-			{ n: 8, caption: 'Click “Start export”', beats: [
+			{ n: 8, caption: 'Click “Start export”', more: `${company} now starts making your copy. You may be asked for your password again. After that, you can close the page.`, beats: [
 				{ screen: 'confirm', scroll: 130, target: 'start', length: 4500 },
 				{ screen: 'requested', length: 3500 }
 			] },
-			{ n: 1, part: 'Download it', caption: 'Later, go back to “Export your information”', beats: [
+			{ n: 1, part: 'Download it', caption: 'Later, go back to “Export your information”', more: `${company} sends you a message when your copy is ready. Sign in again and take the same path as before: ${wayBack}, “Meta Account”, “Your information and permissions”, “Export your information”.`, beats: [
 				{ screen: 'permissions', target: 'export' }
 			] },
-			{ n: 2, part: 'Download it', caption: 'Download every file within four days', beats: [
+			{ n: 2, part: 'Download it', caption: 'Download every file within four days', more: 'Look under “Available downloads”. Click “Download” beside every file, and wait for each one to finish. If the four days have passed, nothing is lost. Just ask again.', beats: [
 				{ screen: 'ready', scroll: 185, target: 'download', on: ['download'] }
 			] }
 		]
 	};
 }
 
-const facebookExport = metaExport('Facebook');
+const facebookExport = metaExport('Facebook', 'your picture, “Settings & privacy”, “Settings”');
 archiveDemos.facebook = {
+	title: 'Get your copy from Facebook',
+	covers: 'This covers your posts, photos, videos, comments and ordinary messages. Private Messenger chats need separate steps.',
+	wait: 'Asking takes about 10 minutes. Facebook then needs from a few hours to a day, sometimes longer. After that, you only have 4 days to download your copy.',
+	write: 'My Facebook username. You will need it later. Open your own Facebook profile and look in the long box at the top. Your username is the part after “facebook.com/”.',
 	screens: {
 		login: metaLogin(facebookLogo, 'Log into Facebook'),
 		home: `
@@ -366,23 +379,28 @@ archiveDemos.facebook = {
 		...facebookExport.screens
 	},
 	steps: [
-		{ n: 1, caption: 'Go to facebook.com and sign in', beats: [
+		{ n: 1, caption: 'Go to facebook.com and sign in', more: 'Open the web browser that you normally use. Click in the long box at the very top, type facebook.com and press Enter. Then type your email address and password, and click “Log in”. You may be sent a code to type in.', beats: [
 			{ screen: 'blank', target: 'address', type: 'facebook.com' },
 			{ screen: 'login', target: 'login', length: 4000 }
 		] },
-		{ n: 2, caption: 'Click your picture, then “Settings & privacy”', beats: [
-			{ screen: 'home', target: 'face', on: ['menu'], length: 3900 },
-			{ screen: 'home', target: 'privacy', on: ['privacy-menu'], off: ['menu'], length: 4200 }
+		{ n: 2, caption: 'Click your picture in the top right corner', more: 'It is a small circle. A list opens when you click it.', beats: [
+			{ screen: 'home', target: 'face', on: ['menu'], length: 4500 }
 		] },
-		{ n: 2, caption: 'Click “Settings”', beats: [
+		{ n: 2, caption: 'Click “Settings & privacy”', more: 'It is in the list that has just opened.', beats: [
+			{ screen: 'home', target: 'privacy', on: ['privacy-menu'], off: ['menu'], length: 4500 }
+		] },
+		{ n: 2, caption: 'Click “Settings”', more: 'It is the first line of the next list.', beats: [
 			{ screen: 'home', target: 'settings', length: 4500 }
 		] },
 		...facebookExport.steps
 	]
 };
 
-const instagramExport = metaExport('Instagram');
+const instagramExport = metaExport('Instagram', '“More”, “Settings”');
 archiveDemos.instagram = {
+	title: 'Get your copy from Instagram',
+	covers: 'This covers your posts, stories, comments and direct messages.',
+	wait: 'Asking takes about 10 minutes. Instagram then needs from a few minutes to 30 days. After that, you only have 4 days to download your copy.',
 	screens: {
 		login: metaLogin('<span class="i-name">Instagram</span>', 'Log into Instagram'),
 		home: `
@@ -403,12 +421,14 @@ archiveDemos.instagram = {
 		...instagramExport.screens
 	},
 	steps: [
-		{ n: 1, caption: 'Go to instagram.com and sign in', beats: [
+		{ n: 1, caption: 'Go to instagram.com and sign in', more: 'Open the web browser that you normally use. Click in the long box at the very top, type instagram.com and press Enter. Then type your email address and password, and click “Log in”. You may be sent a code to type in.', beats: [
 			{ screen: 'blank', target: 'address', type: 'instagram.com' },
 			{ screen: 'login', target: 'login', length: 4000 }
 		] },
-		{ n: 2, caption: 'Click “More” at the bottom left, then “Settings”', beats: [
-			{ screen: 'home', target: 'more', on: ['menu'], length: 3900 },
+		{ n: 2, caption: 'Click “More” at the bottom left', more: 'A list opens when you click it.', beats: [
+			{ screen: 'home', target: 'more', on: ['menu'], length: 4500 }
+		] },
+		{ n: 2, caption: 'Click “Settings”', more: 'It is in the list that has just opened.', beats: [
 			{ screen: 'home', target: 'settings', length: 4500 }
 		] },
 		...instagramExport.steps
@@ -439,6 +459,10 @@ function messengerChats() {
 
 archiveDemos.messenger = {
 	part: 'Get your private Messenger chats',
+	title: 'Get your private Messenger chats',
+	covers: 'Many newer Messenger chats are locked with extra privacy, called end-to-end encryption. Facebook leaves them out of your Facebook copy, so they need these separate steps.',
+	wait: 'This takes about 10 minutes. There is no long wait, but keep the page open until the file has downloaded.',
+	warning: 'Facebook is reported to be closing messenger.com, so you may be sent to facebook.com instead. Most of these pictures are a best guess, so your screens may look quite different. If you cannot find these choices, skip these steps and tell the clinic.',
 	screens: {
 		login: `
 			<div class="s-login">
@@ -465,12 +489,14 @@ archiveDemos.messenger = {
 		waiting: messengerDialog('Download secure storage data', '<p>Preparing your file. Keep this page open.</p><div class="s-progress"><span></span></div>')
 	},
 	steps: [
-		{ n: 1, caption: 'Go to messenger.com and sign in', beats: [
+		{ n: 1, caption: 'Go to messenger.com and sign in', more: 'Open the web browser that you normally use. Click in the long box at the very top, type messenger.com and press Enter. Then type your email address and password, and click “Log in”. You may be sent a code to type in.', beats: [
 			{ screen: 'blank', target: 'address', type: 'messenger.com' },
 			{ screen: 'login', target: 'login', length: 4000 }
 		] },
-		{ n: 2, caption: 'Click your picture, then “Privacy & safety”', beats: [
-			{ screen: 'chats', target: 'face', on: ['menu'], length: 3900 },
+		{ n: 2, caption: 'Click your picture', more: 'It is a small circle. A list opens when you click it.', beats: [
+			{ screen: 'chats', target: 'face', on: ['menu'], length: 4500 }
+		] },
+		{ n: 2, caption: 'Click “Privacy & safety”', more: 'It is in the list that has just opened.', beats: [
 			{ screen: 'chats', target: 'privacy', length: 4500 }
 		] },
 		{ n: 2, caption: 'Click “End-to-end encrypted chats”', beats: [
@@ -482,10 +508,10 @@ archiveDemos.messenger = {
 		{ n: 3, caption: 'Click “Download secure storage data”', beats: [
 			{ screen: 'storage', target: 'data' }
 		] },
-		{ n: 4, caption: 'Click “Download file”', beats: [
+		{ n: 4, caption: 'Click “Download file”', more: 'You may be asked for your password or your Messenger PIN. The PIN is a short number you may have chosen for Messenger.', beats: [
 			{ screen: 'download', target: 'download' }
 		] },
-		{ n: 5, caption: 'Keep the page open until the file has downloaded', beats: [
+		{ n: 5, caption: 'Keep the page open until the file has downloaded', more: 'Then keep the file somewhere safe. The Legacy Organizer cannot read it yet, but it is still your copy.', beats: [
 			{ screen: 'waiting' }
 		] }
 	]
@@ -518,6 +544,10 @@ function appleSignIn(label, value, id) {
 
 const appleSizes = ['1 GB', '2 GB', '5 GB', '10 GB', '25 GB'];
 archiveDemos.apple = {
+	title: 'Get your copy from Apple',
+	covers: 'This covers what is stored in iCloud: photos, contacts, calendars, notes, mail and files. Photos that are only on your iPhone are not included.',
+	wait: 'Asking takes about 10 minutes. Apple then needs up to 7 days. After that, you have 14 days to download your copy.',
+	warning: 'Text messages are not included. Keep your iPhone, and do not erase it, until you have talked to the clinic about saving them.',
 	screens: {
 		email: appleSignIn('Email or Phone Number', 'you@icloud.com', 'email-next'),
 		password: appleSignIn('Password', '••••••••••', 'password-next'),
@@ -586,39 +616,39 @@ archiveDemos.apple = {
 			</div>`
 	},
 	steps: [
-		{ n: 1, caption: 'Go to privacy.apple.com', beats: [
+		{ n: 1, caption: 'Go to privacy.apple.com', more: 'Open the web browser that you normally use. Click in the long box at the very top, type privacy.apple.com and press Enter.', beats: [
 			{ screen: 'blank', target: 'address', type: 'privacy.apple.com' }
 		] },
-		{ n: 1, caption: 'Sign in with your Apple Account', beats: [
-			{ screen: 'email', target: 'email-next', length: 4000 },
+		{ n: 1, caption: 'Sign in with your Apple Account', more: 'This is the email address and password you use for iCloud or the App Store. Apple may send a code to your iPhone. Type it in when you are asked.', beats: [
+			{ screen: 'email', target: 'email-next', length: 4000, picture: true },
 			{ screen: 'password', target: 'password-next', length: 4000 }
 		] },
-		{ n: 2, caption: 'Click “Request a copy of your data”', beats: [
+		{ n: 2, caption: 'Click “Request a copy of your data”', more: 'It is the blue line under “Get a copy of your data”.', beats: [
 			{ screen: 'manage', target: 'request' }
 		] },
-		{ n: 3, caption: 'Tick iCloud Calendars, Contacts and Notes', beats: [
+		{ n: 3, caption: 'Check iCloud Calendars, Contacts and Notes', more: 'Scroll down the list. Click the small box at the end of each of these three lines. You can also check your Apple Account information.', beats: [
 			{ screen: 'list', scroll: 250, target: 'calendars', on: ['calendars'], length: 3900 },
 			{ screen: 'list', scroll: 250, target: 'contacts', on: ['contacts'], length: 3700 },
 			{ screen: 'list', scroll: 250, target: 'notes', on: ['notes'], length: 3900 }
 		] },
-		{ n: 4, caption: 'Click “Select all” to add Drive, Mail and Photos', beats: [
+		{ n: 4, caption: 'Click “Select all” to add Drive, Mail and Photos', more: 'Scroll to the list of items that may be large. The “Select all” button beside it checks iCloud Drive, iCloud Mail and iCloud Photos for you.', beats: [
 			{ screen: 'list', scroll: 500, target: 'all', on: ['drive', 'mail', 'photos'] }
 		] },
-		{ n: 5, caption: 'Click “Continue”', beats: [
+		{ n: 5, caption: 'Click “Continue”', more: 'It is the blue button at the bottom.', beats: [
 			{ screen: 'list', scroll: 500, target: 'continue', length: 4500 }
 		] },
-		{ n: 6, caption: 'Choose the largest file size', beats: [
+		{ n: 6, caption: 'Choose the largest file size', more: 'Click the box under “Choose a maximum file size” and choose the last line, such as “25 GB”. This gives you fewer files to download.', beats: [
 			{ screen: 'size', scroll: 70, target: 'size', on: ['size-menu'], length: 3900 },
 			{ screen: 'size', scroll: 70, target: 'size-4', on: ['size-value-4'], off: ['size-menu'], length: 4800 }
 		] },
-		{ n: 7, caption: 'Click “Complete request”', beats: [
+		{ n: 7, caption: 'Click “Complete request”', more: 'Apple now starts making your copy. When the page says “Thank you”, you can close it.', beats: [
 			{ screen: 'size', scroll: 170, target: 'complete', length: 4500 },
 			{ screen: 'thanks', length: 4000 }
 		] },
-		{ n: 1, part: 'Download it', caption: 'When it is ready, go back to privacy.apple.com', beats: [
+		{ n: 1, part: 'Download it', caption: 'When it is ready, go back to privacy.apple.com', more: 'Apple tells you when your copy is ready. Type privacy.apple.com in the long box at the top again, and sign in as before.', beats: [
 			{ screen: 'blank', address: '', target: 'address', type: 'privacy.apple.com' }
 		] },
-		{ n: 2, part: 'Download it', caption: 'Download every file within 14 days', beats: [
+		{ n: 2, part: 'Download it', caption: 'Download every file within 14 days', more: 'Click the small round arrow at the end of every line, and wait for each file to finish.', beats: [
 			{ screen: 'files', target: 'file-1', on: ['file-1'], length: 4000 },
 			{ screen: 'files', target: 'file-2', on: ['file-2'] }
 		] }

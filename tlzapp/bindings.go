@@ -1089,6 +1089,22 @@ func (app *App) BuildInfo() BuildInfo {
 	}
 }
 
+// PhoneRegions lists the regions phone numbers can be from.
+type PhoneRegions struct {
+	// The region assumed for phone numbers without a country code.
+	Default string `json:"default"`
+
+	// Region codes mapped to their country calling code.
+	Regions map[string]int `json:"regions"`
+}
+
+func (app *App) PhoneRegions(ctx context.Context) PhoneRegions {
+	return PhoneRegions{
+		Default: timeline.DefaultPhoneRegion(ctx),
+		Regions: timeline.PhoneRegions(),
+	}
+}
+
 func (app App) ObfuscationMode(repo *timeline.Timeline) (timeline.ObfuscationOptions, bool) {
 	app.cfg.RLock()
 	defer app.cfg.RUnlock()

@@ -343,6 +343,9 @@ func normalizeAttribute(ctx context.Context, attr Attribute) Attribute {
 		stdPhoneNum, err := NormalizePhoneNumber(ctx, num, region)
 		if err == nil {
 			attr.Value = stdPhoneNum
+		} else if _, supported := libphonenumber.GetSupportedRegions()[region]; supported {
+			// not a phone number we can standardize, but the region prefix still isn't part of it
+			attr.Value = strings.TrimSpace(num)
 		}
 	}
 
@@ -361,17 +364,37 @@ func normalizeAttribute(ctx context.Context, attr Attribute) Attribute {
 // We chose E164 because that's what Twilio uses.
 func NormalizePhoneNumber(ctx context.Context, number, defaultRegion string) (string, error) {
 	if defaultRegion == "" {
-		if _, localeRegion, _, err := getSystemLocale(ctx); err == nil {
-			defaultRegion = localeRegion
-		} else {
-			defaultRegion = "US"
-		}
+		defaultRegion = DefaultPhoneRegion(ctx)
 	}
 	ph, err := libphonenumber.Parse(number, defaultRegion)
 	if err != nil {
 		return "", err
 	}
 	return libphonenumber.Format(ph, libphonenumber.E164), nil
+}
+
+// DefaultPhoneRegion returns the region (for example, "US") that phone numbers
+// are assumed to be from if they don't have a country code. It's the region of
+// the system's locale if we can tell what that is; otherwise the US.
+func DefaultPhoneRegion(ctx context.Context) string {
+	if _, region, _, err := getSystemLocale(ctx); err == nil {
+		region = strings.ToUpper(region)
+		if _, ok := libphonenumber.GetSupportedRegions()[region]; ok {
+			return region
+		}
+	}
+	return "US"
+}
+
+// PhoneRegions returns the regions that phone numbers can be from,
+// mapped to their country calling code (for example, "GB" to 44).
+func PhoneRegions() map[string]int {
+	supported := libphonenumber.GetSupportedRegions()
+	regions := make(map[string]int, len(supported))
+	for region := range supported {
+		regions[region] = libphonenumber.GetCountryCodeForRegion(region)
+	}
+	return regions
 }
 
 // processEntityPicture downloads the entity's picture (if relevant), then stores it on
@@ -1144,20 +1167,15 @@ func (l *latentID) identifyingAttributeID(ctx context.Context, tx *sql.Tx) (uint
 
 // getSystemLocale returns the language, region, and encoding, if available.
 func getSystemLocale(ctx context.Context) (language, region, encoding string, err error) {
-	// Example of LANG: en_US.UTF-8
+	// Examples of LANG: en_US.UTF-8, en_GB, de_DE@euro
 	if lang := os.Getenv("LANG"); lang != "" {
-		underscorePos := strings.Index(lang, "_")
-		if underscorePos < 0 {
+		locale, _, _ := strings.Cut(lang, "@")
+		locale, encoding, _ = strings.Cut(locale, ".") // encoding is optional
+		var ok bool
+		language, region, ok = strings.Cut(locale, "_")
+		if !ok {
 			err = fmt.Errorf("no underscore divider between language and region in LANG=%s", lang)
-			return
 		}
-		dotPos := strings.Index(lang, ".")
-		if dotPos < 0 {
-			err = fmt.Errorf("no dot divider between language and region in LANG=%s", lang)
-		}
-		language = lang[:underscorePos]
-		region = lang[underscorePos+1 : dotPos]
-		encoding = lang[dotPos+1:]
 		return
 	}
 	if runtime.GOOS == "windows" {

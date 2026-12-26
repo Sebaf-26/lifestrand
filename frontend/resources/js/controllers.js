@@ -173,6 +173,15 @@ tlz.pageControllers = {
 		}
 	},
 
+	"/pages/guide.html": {
+		load() {
+			guidePageMain();
+		},
+		unload() {
+			$('header.application-bar').classList.remove('d-none');
+		}
+	},
+
 	"/pages/import.html": {
 		load() {
 			// TODO: maybe this could be a more standard pattern for "global" vars on a specific page load only (see also the delete in the unload below)

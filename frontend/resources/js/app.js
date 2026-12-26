@@ -99,6 +99,15 @@ const app = {
 	CancelJobs(repo_id, job_ids) {
 		return post("/api/cancel-jobs", { repo_id, job_ids });
 	},
+	CreateHandoffPackage(repo_id, destination) {
+		return post("/api/create-handoff-package", { repo_id, destination });
+	},
+	HandoffInfo(repo_id) {
+		return post("/api/handoff-info", { repo_id });
+	},
+	HandoffResult(repo_id, job_id) {
+		return post("/api/handoff-result", { repo_id, job_id });
+	},
 	ChangeSettings(settings) {
 		return post("/api/change-settings", settings);
 	},

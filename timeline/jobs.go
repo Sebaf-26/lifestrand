@@ -60,6 +60,8 @@ func (tl *Timeline) CreateJob(action JobAction, scheduled time.Time, repeat time
 		jobType = JobTypeThumbnails
 	case embeddingJob:
 		jobType = JobTypeEmbeddings
+	case handoffJob:
+		jobType = JobTypeHandoff
 	default:
 		return 0, fmt.Errorf("unexpected job action: %#v", action)
 	}
@@ -381,6 +383,12 @@ func (tl *Timeline) runJob(row Job) error {
 			return fmt.Errorf("unmarshaling embedding job config: %w", err)
 		}
 		action = embeddingJob
+	case JobTypeHandoff:
+		var handoffJob handoffJob
+		if err := json.Unmarshal([]byte(row.Config), &handoffJob); err != nil {
+			return fmt.Errorf("unmarshaling handoff job config: %w", err)
+		}
+		action = handoffJob
 	default:
 		return fmt.Errorf("unknown job type '%s'", row.Type)
 	}

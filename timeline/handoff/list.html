@@ -1,0 +1,8 @@
+{{template "top" .}}
+<h1>{{.Title}}</h1>
+<ul class="list">
+	{{- range .Content}}
+	<li><a href="{{.Page}}"><strong>{{.Title}}</strong><span>{{.Summary}}</span></a></li>
+	{{- end}}
+</ul>
+{{template "bottom" .}}

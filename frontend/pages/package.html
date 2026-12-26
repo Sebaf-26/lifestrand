@@ -1,0 +1,86 @@
+<title>Make a package</title>
+
+<div class="page-header d-print-none">
+	<div class="container-xl">
+		<h1>Make a package to keep or hand on</h1>
+	</div>
+</div>
+
+<div class="page-body">
+	<div class="container-xl fs-3">
+		<div class="col-lg-8">
+
+			<div id="package-start">
+				<p>
+					This puts a copy of everything into one ordinary folder: photos and videos by year, and
+					posts, messages, and email as pages that open in any web browser. The person you give it to
+					does not need to install anything. Nothing in your own archive is changed.
+				</p>
+
+				<div class="card mb-4">
+					<div class="card-body">
+						<h2 class="card-title fs-2">What goes in it</h2>
+						<div id="package-contents" role="status">Counting&hellip;</div>
+						<p class="text-secondary mb-0 mt-3">Anything you have hidden or deleted here is left out.</p>
+					</div>
+				</div>
+
+				<div class="alert alert-warning d-block fs-3" role="note">
+					<strong>The package is not locked.</strong> Anyone who has it can open and read everything in it,
+					including your messages and email. Keep it somewhere safe, and only give it to someone you trust with all of it.
+				</div>
+
+				<form id="package-form">
+					<label class="form-label fs-3" for="package-destination">Where should it be saved?</label>
+					<div class="input-group input-group-lg">
+						<button type="button" class="btn" data-bs-toggle="modal" data-bs-target="#modal-package-folder">Browse&hellip;</button>
+						<input type="text" id="package-destination" class="form-control" placeholder="Choose a folder or a USB drive" required>
+					</div>
+					<p id="package-error" class="text-danger mt-2 mb-0" role="alert"></p>
+					<button type="submit" class="btn btn-primary btn-lg mt-3">Make the package</button>
+				</form>
+			</div>
+
+			<div id="package-progress" class="d-none">
+				<p id="package-message" class="fs-2" role="status"></p>
+				<div class="progress progress-lg mb-3">
+					<div id="package-bar" class="progress-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"></div>
+				</div>
+				<p>You can use other pages while this is working. If you chose a USB drive, please leave it plugged in.</p>
+				<button type="button" id="package-cancel" class="btn">Cancel</button>
+			</div>
+
+			<div id="package-done" class="d-none">
+				<h2 class="fs-1" tabindex="-1">Your package is ready</h2>
+				<p>Every file was read back and checked. It is in this folder:</p>
+				<p><code id="package-folder" class="fs-3 text-break user-select-all"></code></p>
+				<p>To look at it, open that folder and then open <strong>Open this first.html</strong>.</p>
+				<div id="package-result"></div>
+				<h3 class="mt-4">Before you hand it on</h3>
+				<ul>
+					<li>Look through it yourself first. It is not locked, so anyone who has it can read all of it.</li>
+					<li>Give them the whole folder, not only a part of it. If you saved it on a USB drive, eject the drive before unplugging it.</li>
+					<li>Keep a second copy somewhere else.</li>
+				</ul>
+				<button type="button" id="package-again" class="btn">Make another package</button>
+			</div>
+
+		</div>
+	</div>
+</div>
+
+<div id="modal-package-folder" class="modal modal-blur fade" tabindex="-1" role="dialog" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-scrollable" role="document">
+		<div class="modal-content">
+			<div class="modal-header">
+				<h5 class="modal-title">Choose where to save the package</h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="modal-body"></div>
+			<div class="modal-footer">
+				<button type="button" class="btn btn-link link-secondary" data-bs-dismiss="modal">Cancel</button>
+				<button type="button" id="select-package-folder" class="btn btn-primary ms-auto" data-bs-dismiss="modal">Use this folder</button>
+			</div>
+		</div>
+	</div>
+</div>

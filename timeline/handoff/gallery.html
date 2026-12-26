@@ -1,0 +1,33 @@
+{{template "top" .}}
+<h1>{{.Title}}</h1>
+{{template "pager" .}}
+<ul class="gallery">
+	{{- range .Content}}
+	<li id="{{.ID}}">
+		{{- if eq .Kind "photo"}}
+		<a class="picture" href="{{.View}}">{{if .Preview}}<img src="{{.Preview}}" alt="{{.Alt}}" loading="lazy">{{else}}<span class="blank">{{.Name}}</span>{{end}}</a>
+		{{- else if eq .Kind "video"}}
+		<video src="{{.Href}}" controls preload="none"{{with .Preview}} poster="{{.}}"{{end}} aria-label="{{.Alt}}"></video>
+		{{- else}}
+		<audio src="{{.Href}}" controls preload="none" aria-label="{{.Alt}}"></audio>
+		{{- end}}
+		<div class="caption">
+			{{- with .Caption}}<p>{{.}}</p>{{end}}
+			<p class="small">{{if .Date}}{{.Date}}{{else}}No date{{end}}</p>
+			<details>
+				<summary>Details<span class="hidden"> of {{.Name}}</span></summary>
+				<dl>
+					<dt>Name</dt><dd><a href="{{.Href}}">{{.Name}}</a> ({{.Size}})</dd>
+					<dt>From</dt><dd>{{.Sources}}</dd>
+					{{- with .People}}<dt>People</dt><dd>{{.}}</dd>{{end}}
+					{{- with .Albums}}<dt>Albums</dt><dd>{{range $i, $a := .}}{{if $i}}, {{end}}<a href="{{.Page}}">{{.Title}}</a>{{end}}</dd>{{end}}
+					{{- with .Moving}}<dt>Moving version</dt><dd><a href="{{.}}">Play it</a></dd>{{end}}
+					<dt>Where it is in this folder</dt><dd>{{.Location}}</dd>
+				</dl>
+			</details>
+		</div>
+	</li>
+	{{- end}}
+</ul>
+{{template "pager" .}}
+{{template "bottom" .}}

@@ -20,201 +20,159 @@ package facebook
 
 import (
 	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/timelinize/timelinize/timeline"
 )
 
-func GetMessages(dsName string, dirEntry timeline.DirEntry, params timeline.ImportParams) error {
-	// figure out which archive version we're working with
-	messagesInboxPrefix := messagesPrefix2025
-	if _, err := fs.Stat(dirEntry.FS, messagesInboxPrefix); errors.Is(err, fs.ErrNotExist) {
-		messagesInboxPrefix = year2024MessagesPrefix
-	}
-	if _, err := fs.Stat(dirEntry.FS, messagesInboxPrefix); errors.Is(err, fs.ErrNotExist) {
-		messagesInboxPrefix = pre2024MessagesPrefix
-	}
+// GetMessages imports the messages of a Facebook or Instagram export.
+func GetMessages(ctx context.Context, dsName string, dirEntry timeline.DirEntry, params timeline.ImportParams) error {
+	for _, activityFolder := range ActivityFolders(dirEntry, messagesFolder) {
+		folder := path.Join(dirEntry.Filename, activityFolder, messagesFolder)
 
-	for _, messageSubfolder := range []string{
-		"inbox",
-		"archived_threads",
-	} {
-		err := fs.WalkDir(dirEntry.FS, path.Join(messagesInboxPrefix, messageSubfolder), func(fpath string, d fs.DirEntry, err error) error {
+		// There are different kinds of folders with conversations: inbox, archived_threads,
+		// message_requests, filtered_threads, e2ee_cutover... and there were none in 2018. So
+		// we look in all of them, but not in the messages folder itself, which has settings.
+		err := fs.WalkDir(dirEntry.FS, folder, func(fpath string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return err
 			}
-			if d.IsDir() {
+			if d.IsDir() || path.Ext(d.Name()) != ".json" || path.Dir(fpath) == folder {
 				return nil
 			}
-			if path.Ext(d.Name()) != ".json" {
-				return nil
-			}
-
-			file, err := dirEntry.FS.Open(fpath)
-			if err != nil {
-				return err
-			}
-			defer file.Close()
-
-			var thread fbMessengerThread
-			if err := json.NewDecoder(file).Decode(&thread); err != nil {
-				return err
-			}
-
-			for _, msg := range thread.Messages {
-				senderName := FixString(msg.SenderName)
-				sender := timeline.Entity{
-					Name: senderName,
-					Attributes: []timeline.Attribute{
-						{
-							Name:     dsName + "_name",
-							Value:    senderName,
-							Identity: true,
-						},
-					},
-				}
-				msgText := FixString(msg.Content)
-				msgTimestamp := time.UnixMilli(msg.TimestampMS).UTC()
-
-				var attachments []*timeline.Item
-
-				for _, photo := range msg.Photos {
-					attached := &timeline.Item{
-						Classification: timeline.ClassMessage,
-						Owner:          sender,
-					}
-					photo.fillItem(attached, dirEntry, "", params.Log)
-					if attached.Timestamp.IsZero() {
-						attached.Timestamp = msgTimestamp
-					}
-					attachments = append(attachments, attached)
-				}
-				for _, video := range msg.Videos {
-					attached := &timeline.Item{
-						Classification: timeline.ClassMessage,
-						Owner:          sender,
-					}
-					video.fillItem(attached, dirEntry, "", params.Log)
-					if attached.Timestamp.IsZero() {
-						attached.Timestamp = msgTimestamp
-					}
-					attachments = append(attachments, attached)
-				}
-				for _, gif := range msg.GIFs {
-					attached := &timeline.Item{
-						Classification: timeline.ClassMessage,
-						Owner:          sender,
-					}
-					gif.fillItem(attached, dirEntry, "", params.Log)
-					if attached.Timestamp.IsZero() {
-						attached.Timestamp = msgTimestamp
-					}
-					attachments = append(attachments, attached)
-				}
-				for _, audio := range msg.AudioFiles {
-					attached := &timeline.Item{
-						Classification: timeline.ClassMessage,
-						Owner:          sender,
-					}
-					audio.fillItem(attached, dirEntry, "", params.Log)
-					if attached.Timestamp.IsZero() {
-						attached.Timestamp = msgTimestamp
-					}
-					attachments = append(attachments, attached)
-				}
-				if msg.Sticker.URI != "" {
-					attached := &timeline.Item{
-						Classification: timeline.ClassMessage,
-						Owner:          sender,
-					}
-					msg.Sticker.fillItem(attached, dirEntry, "", params.Log)
-					if attached.Timestamp.IsZero() {
-						attached.Timestamp = msgTimestamp
-					}
-					attachments = append(attachments, attached)
-				}
-				if msg.Share.Link != "" {
-					if !strings.Contains(msgText, msg.Share.Link) {
-						msgText += "\n\n" + msg.Share.Link
-						if msg.Share.ShareText != "" {
-							msgText += "\n" + FixString(msg.Share.ShareText)
-						}
-					} else if msg.Share.ShareText != "" {
-						msgText += "\n\n" + FixString(msg.Share.ShareText)
-					}
-				}
-
-				msgText = strings.TrimSpace(msgText)
-
-				var item *timeline.Item
-				switch {
-				case msgText != "":
-					item = &timeline.Item{
-						Classification: timeline.ClassMessage,
-						Timestamp:      msgTimestamp,
-						Owner:          sender,
-						Content: timeline.ItemData{
-							Data: timeline.StringData(msgText),
-						},
-					}
-				case len(attachments) > 0:
-					item, attachments = attachments[0], attachments[1:]
-				default:
-					// found an empty message; I've seen this happen rarely,
-					// like if a message IsUnsent; no content, so skip
-					continue
-				}
-
-				ig := &timeline.Graph{Item: item}
-
-				for _, attach := range attachments {
-					ig.ToItem(timeline.RelAttachment, attach)
-				}
-				for _, recipient := range thread.sentTo(senderName, dsName) {
-					ig.ToEntity(timeline.RelSent, recipient)
-				}
-				for _, reaction := range msg.Reactions {
-					ig.FromEntityWithValue(&timeline.Entity{
-						Name: reaction.Actor,
-						Attributes: []timeline.Attribute{
-							{
-								Name:     dsName + "_name",
-								Value:    reaction.Actor,
-								Identity: true,
-							},
-						},
-					}, timeline.RelReacted, FixString(reaction.Reaction))
-				}
-
-				params.Pipeline <- ig
-			}
-
-			return nil
+			relPath := strings.TrimPrefix(fpath, dirEntry.Filename+"/")
+			return ReadExportFile(ctx, dirEntry, relPath, params, func(data []byte) error {
+				return processThread(dsName, dirEntry, fpath, data, params)
+			})
 		})
-		// since we try different folders above, ignore NotExist since some just might not exist in the archive
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		if err != nil {
 			return fmt.Errorf("walking messages: %w", err)
 		}
-	}
 
-	// photos, videos, etc. that were sent in messages (done separately since they may not be in the same archive as the messages)
-	for _, mediaSubfolder := range []string{
-		"inbox",
-		"archived_threads",
-		"stickers_used",
-	} {
-		err := processMessageMedia(dirEntry, params, path.Join(messagesInboxPrefix, mediaSubfolder))
-		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		// photos, videos, etc. that were sent in messages (done separately since they may not be in the same archive as the messages)
+		if err := processMessageMedia(dirEntry, params, folder); err != nil {
 			return fmt.Errorf("walking message media: %w", err)
 		}
 	}
+
+	return nil
+}
+
+func processThread(dsName string, dirEntry timeline.DirEntry, fpath string, data []byte, params timeline.ImportParams) error {
+	var thread fbMessengerThread
+	damaged, err := decodeObject(data, &thread)
+	if err != nil {
+		return err
+	}
+	if thread.Messages == nil {
+		return timeline.ErrUnknownLayout
+	}
+
+	var unknown int
+	for _, msg := range thread.Messages {
+		if msg.SenderName == "" && msg.TimestampMS == 0 {
+			unknown++
+			continue
+		}
+
+		senderName := FixString(msg.SenderName)
+		sender := timeline.Entity{
+			Name: senderName,
+			Attributes: []timeline.Attribute{
+				{
+					Name:     dsName + "_name",
+					Value:    senderName,
+					Identity: true,
+				},
+			},
+		}
+		msgText := FixString(msg.Content)
+		msgTimestamp := time.UnixMilli(msg.TimestampMS).UTC()
+
+		var attachments []*timeline.Item
+
+		medias := slices.Concat(msg.Photos, msg.Videos, msg.GIFs, msg.AudioFiles, msg.Files)
+		if msg.Sticker.URI != "" {
+			medias = append(medias, msg.Sticker)
+		}
+		for _, media := range medias {
+			attached := &timeline.Item{
+				Classification: timeline.ClassMessage,
+				Owner:          sender,
+			}
+			media.fillItem(attached, dirEntry, "", params)
+			if attached.Timestamp.IsZero() {
+				attached.Timestamp = msgTimestamp
+			}
+			attachments = append(attachments, attached)
+		}
+		if msg.Share.Link != "" {
+			if !strings.Contains(msgText, msg.Share.Link) {
+				msgText += "\n\n" + msg.Share.Link
+				if msg.Share.ShareText != "" {
+					msgText += "\n" + FixString(msg.Share.ShareText)
+				}
+			} else if msg.Share.ShareText != "" {
+				msgText += "\n\n" + FixString(msg.Share.ShareText)
+			}
+		}
+
+		msgText = strings.TrimSpace(msgText)
+
+		var item *timeline.Item
+		switch {
+		case msgText != "":
+			item = &timeline.Item{
+				Classification: timeline.ClassMessage,
+				Timestamp:      msgTimestamp,
+				Owner:          sender,
+				Content: timeline.ItemData{
+					Data: timeline.StringData(msgText),
+				},
+			}
+		case len(attachments) > 0:
+			item, attachments = attachments[0], attachments[1:]
+		default:
+			// found an empty message; I've seen this happen rarely,
+			// like if a message IsUnsent; no content, so skip
+			continue
+		}
+
+		ig := &timeline.Graph{Item: item}
+
+		for _, attach := range attachments {
+			ig.ToItem(timeline.RelAttachment, attach)
+		}
+		for _, recipient := range thread.sentTo(senderName, dsName) {
+			ig.ToEntity(timeline.RelSent, recipient)
+		}
+		for _, reaction := range msg.Reactions {
+			actor := FixString(reaction.Actor)
+			ig.FromEntityWithValue(&timeline.Entity{
+				Name: actor,
+				Attributes: []timeline.Attribute{
+					{
+						Name:     dsName + "_name",
+						Value:    actor,
+						Identity: true,
+					},
+				},
+			}, timeline.RelReacted, FixString(reaction.Reaction))
+		}
+
+		params.Pipeline <- ig
+	}
+
+	if damaged {
+		reportRecords(params, fpath, 1, 0)
+	}
+	reportRecords(params, fpath, 0, unknown)
 
 	return nil
 }
@@ -229,13 +187,14 @@ func processMessageMedia(dirEntry timeline.DirEntry, params timeline.ImportParam
 		if err := params.Continue(); err != nil {
 			return err
 		}
-		if d.IsDir() || strings.HasPrefix(d.Name(), ".") {
+		if d.IsDir() || strings.HasPrefix(d.Name(), ".") || d.Name() == "no-data.txt" {
 			return nil
 		}
 		switch strings.ToLower(path.Ext(d.Name())) {
 		case ".json", ".html": // the messages themselves
 			return nil
 		}
+		params.Report.MarkRead(fpath)
 
 		info, err := d.Info()
 		if err != nil {
@@ -254,6 +213,7 @@ func processMessageMedia(dirEntry timeline.DirEntry, params timeline.ImportParam
 			},
 		}
 		it.Retrieval.SetKey(retrievalKey(dirEntry, fpath))
+		params.Report.Found(retrievalKey(dirEntry, fpath))
 		it.Retrieval.FieldUpdatePolicies = map[string]timeline.FieldUpdatePolicy{
 			"data": timeline.UpdatePolicyPreferIncoming,
 		}

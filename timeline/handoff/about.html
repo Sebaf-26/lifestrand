@@ -1,0 +1,54 @@
+{{template "top" .}}
+{{- $i := .Info}}
+<h1>About this archive</h1>
+<p>{{if .Name}}{{.Name}}'s archive{{else}}This archive{{end}} was saved on {{$i.Created.Format "January 2, 2006"}} with the Legacy Organizer. It has {{many $i.Files "original file"}} ({{bytes $i.FileBytes}}). Every file was read back after it was saved, to make sure that it was saved correctly.</p>
+
+<h2>What is in it</h2>
+<table>
+	<tbody>
+		{{- range .Menu}}
+		<tr><th scope="row"><a href="{{.Page}}">{{.Title}}</a></th><td>{{.Summary}}</td></tr>
+		{{- end}}
+	</tbody>
+</table>
+
+<h2>Where it came from</h2>
+<table>
+	<tbody>
+		{{- range $i.Sources}}
+		<tr><th scope="row">{{.Title}}</th><td>{{many .Items "record"}}</td></tr>
+		{{- end}}
+	</tbody>
+</table>
+<p>A record can be a photo, a message, an email, an album, or something similar. When exactly the same file came from more than one place, there is only one copy of it here.</p>
+
+<h2>What to know about it</h2>
+<ul>
+	<li>What came from a company, like Google or Facebook, is only what that company included in its download. They often leave things out.</li>
+	{{- if $i.Folders}}
+	<li>Dates in the folders that were added often come from the name of a file or folder, so they are only as good as those names.</li>
+	{{- end}}
+	{{- if $i.NoDate}}
+	<li>{{many $i.NoDate "photo, video, or recording"}} had no date. {{if eq $i.NoDate 1}}It is{{else}}They are{{end}} under "No date".</li>
+	{{- end}}
+	<li>Some times can be off by a few hours, because not every download says which time zone they are in.</li>
+	{{- if $i.DamagedFiles}}
+	<li>The files under "Changed files" below may be damaged.</li>
+	{{- end}}
+	<li>This is a copy for reading and keeping. It can't be put back into Google, Facebook, or the Legacy Organizer.</li>
+</ul>
+
+{{- with $i.MissingFiles}}
+<h2>Missing files</h2>
+<p>The downloads mention {{many (len .) "file"}} that this archive does not have. Often that is because the company left {{if eq (len .) 1}}it{{else}}them{{end}} out.</p>
+<details><summary>Show the list</summary><ul>{{range .}}<li>{{.}}</li>{{end}}</ul></details>
+{{- end}}
+{{- with $i.DamagedFiles}}
+<h2>Changed files</h2>
+<p>These files are not the same as when they were added to the archive, so they may be damaged:</p>
+<ul>{{range .}}<li>{{.}}</li>{{end}}</ul>
+{{- end}}
+
+<h2>For computer experts</h2>
+<p>The folder named "Data" has the same records in plain text files, and a list of checksums. "Read me.txt" explains them.</p>
+{{template "bottom" .}}

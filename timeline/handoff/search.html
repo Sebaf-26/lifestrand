@@ -1,0 +1,10 @@
+{{template "top" .}}
+<h1>Search</h1>
+<noscript><p>Searching needs JavaScript, which is turned off in this browser. Everything else works without it.</p></noscript>
+<form id="search" data-files="{{.Content}}" role="search">
+	<label for="query">Look for a name, a place, or a word</label>
+	<div><input id="query" type="search" autocomplete="off" required><button>Search</button></div>
+</form>
+<p id="status" role="status"></p>
+<ol id="results" class="list"></ol>
+{{template "bottom" .}}

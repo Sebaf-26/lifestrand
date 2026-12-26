@@ -343,6 +343,9 @@ func normalizeAttribute(ctx context.Context, attr Attribute) Attribute {
 		stdPhoneNum, err := NormalizePhoneNumber(ctx, num, region)
 		if err == nil {
 			attr.Value = stdPhoneNum
+		} else if _, supported := libphonenumber.GetSupportedRegions()[region]; supported {
+			// not a phone number we can standardize, but the region prefix still isn't part of it
+			attr.Value = strings.TrimSpace(num)
 		}
 	}
 
@@ -361,17 +364,37 @@ func normalizeAttribute(ctx context.Context, attr Attribute) Attribute {
 // We chose E164 because that's what Twilio uses.
 func NormalizePhoneNumber(ctx context.Context, number, defaultRegion string) (string, error) {
 	if defaultRegion == "" {
-		if _, localeRegion, _, err := getSystemLocale(ctx); err == nil {
-			defaultRegion = localeRegion
-		} else {
-			defaultRegion = "US"
-		}
+		defaultRegion = DefaultPhoneRegion(ctx)
 	}
 	ph, err := libphonenumber.Parse(number, defaultRegion)
 	if err != nil {
 		return "", err
 	}
 	return libphonenumber.Format(ph, libphonenumber.E164), nil
+}
+
+// DefaultPhoneRegion returns the region (for example, "US") that phone numbers
+// are assumed to be from if they don't have a country code. It's the region of
+// the system's locale if we can tell what that is; otherwise the US.
+func DefaultPhoneRegion(ctx context.Context) string {
+	if _, region, _, err := getSystemLocale(ctx); err == nil {
+		region = strings.ToUpper(region)
+		if _, ok := libphonenumber.GetSupportedRegions()[region]; ok {
+			return region
+		}
+	}
+	return "US"
+}
+
+// PhoneRegions returns the regions that phone numbers can be from,
+// mapped to their country calling code (for example, "GB" to 44).
+func PhoneRegions() map[string]int {
+	supported := libphonenumber.GetSupportedRegions()
+	regions := make(map[string]int, len(supported))
+	for region := range supported {
+		regions[region] = libphonenumber.GetCountryCodeForRegion(region)
+	}
+	return regions
 }
 
 // processEntityPicture downloads the entity's picture (if relevant), then stores it on
@@ -501,6 +524,67 @@ func (p *processor) processEntity(ctx context.Context, tx *sql.Tx, in Entity) (l
 		}
 	}
 
+	// if our searches yielded more than 1 result, see if they can be combined into one before continuing
+	if len(entities) > 1 {
+		// There's multiple entities with this attribute -- could either be
+		// because there was not enough information before to combine them
+		// together automatically, or they are genuinely separate entities
+		// that share an attribute.
+		//
+		// Example of the former: two messaging datasets are imported, one
+		// uses an old phone number for someone and the other uses the
+		// person's newer phone number, but only the old one has the person's
+		// name. Two entities are created since we have no way of knowing it
+		// is the same person. Then later, a contact list is imported which
+		// has both phone numbers in a single entity. In that case, the
+		// incoming entity will match both entities in the database because
+		// it looks up with both phone number attributes. Their names are
+		// compatible since one is non-empty, and the other is empty; it
+		// should be no harm to merge the two.
+		//
+		// Example of the latter: a husband and wife share an email address,
+		// like JoeAndJane@example.com. Obviously, these entities should
+		// not be combined, as one is named Jane and the other is named
+		// Joe! But if one of the entities is essentially empty (unnamed),
+		// there's no harm in combining since that existing empty entity
+		// could be either of them.
+		//
+		// Anyway, it's generally not safe to always merge duplicate entities,
+		// but it should be okay as long as their names are "compatible."
+		// (If it WAS always safe to do so, entities could never share
+		// identifying attributes, and we would have a different, less
+		// powerful schema design.
+		entityName, compatible := entityNamesCompatible(entities)
+		if compatible {
+			// not really sure which one to keep; but it doesn't really matter,
+			// any information missing on the one to keep that exists on the
+			// others (name, profile picture, etc.) will cascade over to it
+			entityToKeep := entities[0]
+			mergeEntities := entities[1:]
+
+			if err := p.tl.mergeEntities(ctx, tx, &entityToKeep, mergeEntities); err != nil {
+				return latentID{}, fmt.Errorf("failed merging entities: %w", err)
+			}
+
+			// the merged entities no longer exist, so we must not try to link any attributes to
+			// them below (that would violate foreign key constraints); from here on it's as if
+			// we only found the one we kept
+			entities = []Entity{entityToKeep}
+
+			if checkedLog := p.log.Check(zapcore.InfoLevel, "merged entities based on new information"); checkedLog != nil {
+				entityIDs := make([]uint64, 0, len(mergeEntities))
+				for _, ent := range mergeEntities {
+					entityIDs = append(entityIDs, ent.ID)
+				}
+				checkedLog.Write(
+					zap.String("unified_entity_name", entityName),
+					zap.Uint64("kept_entity_id", entityToKeep.ID),
+					zap.Uint64s("merged_entity_ids", entityIDs),
+				)
+			}
+		}
+	}
+
 	// if our searches yielded 0 results, we can insert the entity; if 1, we can update it
 	switch len(entities) {
 	case 0:
@@ -594,59 +678,6 @@ func (p *processor) processEntity(ctx context.Context, tx *sql.Tx, in Entity) (l
 			_, err := tx.ExecContext(ctx, `UPDATE entities SET `+setClause+` WHERE id=?`, args...) //nolint:gosec
 			if err != nil {
 				return latentID{}, fmt.Errorf("updating person %d (%+v): %w", entity.ID, in, err)
-			}
-		}
-
-	default:
-		// There's multiple entities with this attribute -- could either be
-		// because there was not enough information before to combine them
-		// together automatically, or they are genuinely separate entities
-		// that share an attribute.
-		//
-		// Example of the former: two messaging datasets are imported, one
-		// uses an old phone number for someone and the other uses the
-		// person's newer phone number, but only the old one has the person's
-		// name. Two entities are created since we have no way of knowing it
-		// is the same person. Then later, a contact list is imported which
-		// has both phone numbers in a single entity. In that case, the
-		// incoming entity will match both entities in the database because
-		// it looks up with both phone number attributes. Their names are
-		// compatible since one is non-empty, and the other is empty; it
-		// should be no harm to merge the two.
-		//
-		// Example of the latter: a husband and wife share an email address,
-		// like JoeAndJane@example.com. Obviously, these entities should
-		// not be combined, as one is named Jane and the other is named
-		// Joe! But if one of the entities is essentially empty (unnamed),
-		// there's no harm in combining since that existing empty entity
-		// could be either of them.
-		//
-		// Anyway, it's generally not safe to always merge duplicate entities,
-		// but it should be okay as long as their names are "compatible."
-		// (If it WAS always safe to do so, entities could never share
-		// identifying attributes, and we would have a different, less
-		// powerful schema design.
-		entityName, compatible := entityNamesCompatible(entities)
-		if compatible {
-			// not really sure which one to keep; but it doesn't really matter,
-			// any information missing on the one to keep that exists on the
-			// others (name, profile picture, etc.) will cascade over to it
-			entityToKeep := entities[0]
-			mergeEntities := entities[1:]
-
-			if err := p.tl.mergeEntities(ctx, tx, entityToKeep, mergeEntities); err != nil {
-				return latentID{}, fmt.Errorf("failed merging entities: %w", err)
-			}
-			if checkedLog := p.log.Check(zapcore.InfoLevel, "merged entities based on new information"); checkedLog != nil {
-				entityIDs := make([]uint64, 0, len(mergeEntities))
-				for _, ent := range mergeEntities {
-					entityIDs = append(entityIDs, ent.ID)
-				}
-				checkedLog.Write(
-					zap.String("unified_entity_name", entityName),
-					zap.Uint64("kept_entity_id", entityToKeep.ID),
-					zap.Uint64s("merged_entity_ids", entityIDs),
-				)
 			}
 		}
 	}
@@ -956,14 +987,14 @@ func (tl *Timeline) MergeEntities(ctx context.Context, entityIDToKeep uint64, en
 	}
 	defer tx.Rollback()
 
-	if err = tl.mergeEntities(ctx, tx, entKeep, entitiesToMerge); err != nil {
+	if err = tl.mergeEntities(ctx, tx, &entKeep, entitiesToMerge); err != nil {
 		return fmt.Errorf("merging entities: %w", err)
 	}
 
 	return tx.Commit()
 }
 
-func (tl *Timeline) mergeEntities(ctx context.Context, tx *sql.Tx, entKeep Entity, entitiesToMerge []Entity) error {
+func (tl *Timeline) mergeEntities(ctx context.Context, tx *sql.Tx, entKeep *Entity, entitiesToMerge []Entity) error {
 	for _, entMerge := range entitiesToMerge {
 		// bring over any information on the entity to merge that's missing on the entity to keep
 		if entMerge.Name != "" && entKeep.Name == "" {
@@ -1144,20 +1175,15 @@ func (l *latentID) identifyingAttributeID(ctx context.Context, tx *sql.Tx) (uint
 
 // getSystemLocale returns the language, region, and encoding, if available.
 func getSystemLocale(ctx context.Context) (language, region, encoding string, err error) {
-	// Example of LANG: en_US.UTF-8
+	// Examples of LANG: en_US.UTF-8, en_GB, de_DE@euro
 	if lang := os.Getenv("LANG"); lang != "" {
-		underscorePos := strings.Index(lang, "_")
-		if underscorePos < 0 {
+		locale, _, _ := strings.Cut(lang, "@")
+		locale, encoding, _ = strings.Cut(locale, ".") // encoding is optional
+		var ok bool
+		language, region, ok = strings.Cut(locale, "_")
+		if !ok {
 			err = fmt.Errorf("no underscore divider between language and region in LANG=%s", lang)
-			return
 		}
-		dotPos := strings.Index(lang, ".")
-		if dotPos < 0 {
-			err = fmt.Errorf("no dot divider between language and region in LANG=%s", lang)
-		}
-		language = lang[:underscorePos]
-		region = lang[underscorePos+1 : dotPos]
-		encoding = lang[dotPos+1:]
 		return
 	}
 	if runtime.GOOS == "windows" {

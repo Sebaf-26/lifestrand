@@ -1,0 +1,15 @@
+{{template "top" .}}
+<h1>Everything else</h1>
+{{- if .Info.Places}}
+<p>{{many .Info.Places "recorded location"}} can be opened in a spreadsheet app: <a href="../Data/Places.csv">Places.csv</a></p>
+{{- end}}
+{{template "pager" .}}
+{{- range .Content}}
+<article class="post" id="{{.ID}}">
+	<h2>{{if .Title}}{{.Title}}{{else}}{{.Kind}}{{end}}</h2>
+	<p class="small">{{.Kind}}, {{if .Date}}{{.Date}}{{else}}no date{{end}}, from {{.Source}}</p>
+	{{template "body" .}}
+</article>
+{{- end}}
+{{template "pager" .}}
+{{template "bottom" .}}

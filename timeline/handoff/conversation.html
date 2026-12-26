@@ -1,0 +1,16 @@
+{{template "top" .}}
+<h1>{{.Title}}</h1>
+{{template "pager" .}}
+<div class="conversation">
+{{- range .Content}}
+{{- with .Day}}
+<h2 class="day">{{.}}</h2>
+{{- end}}
+<div class="message{{if .Own}} own{{end}}" id="{{.ID}}">
+	<p class="small"><strong>{{if .Author}}{{.Author}}{{else}}Unknown sender{{end}}</strong>, {{if .Date}}{{.Date}}{{else}}no date{{end}}</p>
+	{{template "body" .}}
+</div>
+{{- end}}
+</div>
+{{template "pager" .}}
+{{template "bottom" .}}

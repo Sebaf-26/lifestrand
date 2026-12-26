@@ -321,11 +321,16 @@ async function initialize() {
 	// now that settings are loaded, initialize the map
 	initMapSingleton();
 
-	// perform initial page load
-	if (document.readyState === 'loading') {
-		window.addEventListener('DOMContentLoaded', navigateSPA);
-	} else {
+	// perform initial page load, and show jobs in the nav that won't appear there
+	// by themselves (like paused jobs)
+	const initialPageLoad = () => {
 		navigateSPA();
+		tlz.openRepos.forEach(repo => renderUnfinishedJobsInNav(repo));
+	};
+	if (document.readyState === 'loading') {
+		window.addEventListener('DOMContentLoaded', initialPageLoad);
+	} else {
+		initialPageLoad();
 	}
 
 	// when back button is pressed, also do SPA nav (TODO: test this works)

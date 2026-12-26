@@ -291,7 +291,9 @@ func itemGraphFromEnvelope(m message, opt timeline.ImportParams, dsOpt *Options)
 			MediaType: rootMediaType,
 			Data:      timeline.StringData(rootDataText),
 		},
-		Metadata: timeline.Metadata{}, // TODO: lots of metadata in headers, probably!
+		Metadata: timeline.Metadata{ // TODO: lots more metadata in headers, probably!
+			"Subject": m.GetHeader("Subject"),
+		},
 	}
 
 	// create graph and relate recipients to it

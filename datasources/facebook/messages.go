@@ -32,7 +32,7 @@ import (
 )
 
 // GetMessages imports the messages of a Facebook or Instagram export.
-func GetMessages(ctx context.Context, dsName string, dirEntry timeline.DirEntry, params timeline.ImportParams) error {
+func GetMessages(ctx context.Context, dsName string, dirEntry timeline.DirEntry, params timeline.ImportParams, pages *HTMLReader) error {
 	for _, activityFolder := range ActivityFolders(dirEntry, messagesFolder) {
 		folder := path.Join(dirEntry.Filename, activityFolder, messagesFolder)
 
@@ -43,12 +43,15 @@ func GetMessages(ctx context.Context, dsName string, dirEntry timeline.DirEntry,
 			if err != nil {
 				return err
 			}
-			if d.IsDir() || path.Ext(d.Name()) != ".json" || path.Dir(fpath) == folder {
+			if d.IsDir() || !isThreadFile(d.Name()) || path.Dir(fpath) == folder {
 				return nil
 			}
 			relPath := strings.TrimPrefix(fpath, dirEntry.Filename+"/")
+			if HasJSONTwin(dirEntry, relPath, params) {
+				return nil
+			}
 			return ReadExportFile(ctx, dirEntry, relPath, params, func(data []byte) error {
-				return processThread(dsName, dirEntry, fpath, data, params)
+				return processThread(dsName, dirEntry, relPath, data, params, pages)
 			})
 		})
 		if err != nil {
@@ -64,9 +67,14 @@ func GetMessages(ctx context.Context, dsName string, dirEntry timeline.DirEntry,
 	return nil
 }
 
-func processThread(dsName string, dirEntry timeline.DirEntry, fpath string, data []byte, params timeline.ImportParams) error {
-	var thread fbMessengerThread
-	damaged, err := decodeObject(data, &thread)
+// isThreadFile returns whether a file has messages. Others can be web
+// pages too, if someone has sent one.
+func isThreadFile(name string) bool {
+	return path.Ext(name) == ".json" || threadPageFilename.MatchString(name)
+}
+
+func processThread(dsName string, dirEntry timeline.DirEntry, fpath string, data []byte, params timeline.ImportParams, pages *HTMLReader) error {
+	thread, damaged, err := decodeEntry(pages, fpath, data, htmlThread)
 	if err != nil {
 		return err
 	}
@@ -93,7 +101,10 @@ func processThread(dsName string, dirEntry timeline.DirEntry, fpath string, data
 			},
 		}
 		msgText := FixString(msg.Content)
-		msgTimestamp := time.UnixMilli(msg.TimestampMS).UTC()
+		var msgTimestamp time.Time
+		if msg.TimestampMS != 0 {
+			msgTimestamp = time.UnixMilli(msg.TimestampMS).UTC()
+		}
 
 		var attachments []*timeline.Item
 
@@ -190,8 +201,7 @@ func processMessageMedia(dirEntry timeline.DirEntry, params timeline.ImportParam
 		if d.IsDir() || strings.HasPrefix(d.Name(), ".") || d.Name() == "no-data.txt" {
 			return nil
 		}
-		switch strings.ToLower(path.Ext(d.Name())) {
-		case ".json", ".html": // the messages themselves
+		if isThreadFile(d.Name()) || path.Dir(fpath) == folder && isDataFile(d.Name()) { // the messages themselves, and settings
 			return nil
 		}
 		params.Report.MarkRead(fpath)

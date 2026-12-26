@@ -40,6 +40,7 @@ import (
 // Archive implements the importer for Facebook archives.
 type Archive struct {
 	owner timeline.Entity
+	pages *HTMLReader // for exports in HTML format
 }
 
 // Recognize returns whether the input file is recognized.
@@ -51,8 +52,10 @@ func (Archive) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ timeli
 	folders := []string{".", "your_facebook_activity", "your_activity_across_facebook", "this_profile's_activity_across_facebook"}
 	for _, folder := range folders {
 		for _, profileFolder := range profileFolders {
-			if dirEntry.FileExists(path.Join(folder, profileFolder, profileFilename)) {
-				return timeline.Recognition{Confidence: 1}, nil
+			for _, filename := range profileFilenames {
+				if dirEntry.FileExists(path.Join(folder, profileFolder, filename)) {
+					return timeline.Recognition{Confidence: 1}, nil
+				}
 			}
 		}
 	}
@@ -60,9 +63,9 @@ func (Archive) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ timeli
 	namedLikeExport := strings.HasPrefix(dirEntry.Name(), "facebook-")
 	hasActivityFolder := slices.ContainsFunc(folders[1:], dirEntry.FileExists)
 
-	// reject HTML-formatted archives, which we don't support
-	if (namedLikeExport || hasActivityFolder || dirEntry.FileExists("profile_information/profile_information.html")) && IsHTMLExport(dirEntry) {
-		return timeline.Recognition{Notice: HTMLNotice("Facebook")}, nil
+	if slices.ContainsFunc(unsupportedPages, dirEntry.FileExists) {
+		return timeline.Recognition{Notice: "This Facebook export is from before 2018, which this app can't read yet. " +
+			"Keep it; its pages open in a web browser. If the account still exists, you can also request a new export."}, nil
 	}
 
 	if hasActivityFolder {
@@ -77,6 +80,7 @@ func (Archive) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ timeli
 // FileImport imports the data in the file.
 func (a Archive) FileImport(ctx context.Context, dirEntry timeline.DirEntry, params timeline.ImportParams) error {
 	dsOpt := params.DataSourceOptions.(*Options)
+	a.pages = NewHTMLReader(dirEntry, params, accountZone(dirEntry, params))
 
 	if err := a.setOwnerEntity(ctx, dirEntry, dsOpt, params); err != nil {
 		return err
@@ -90,7 +94,7 @@ func (a Archive) FileImport(ctx context.Context, dirEntry timeline.DirEntry, par
 		}
 	}
 
-	if err := GetMessages(ctx, "facebook", dirEntry, params); err != nil {
+	if err := GetMessages(ctx, "facebook", dirEntry, params, a.pages); err != nil {
 		return err
 	}
 
@@ -117,7 +121,7 @@ func (a Archive) processContentFolder(ctx context.Context, d timeline.DirEntry, 
 
 		var process func(context.Context, timeline.DirEntry, string, []byte, timeline.ImportParams) error
 		switch {
-		case entry.IsDir():
+		case entry.IsDir() || HasJSONTwin(d, fpath, params):
 			continue
 		case postsFilename.MatchString(entry.Name()):
 			process = a.processPosts
@@ -143,10 +147,10 @@ func (a Archive) processContentFolder(ctx context.Context, d timeline.DirEntry, 
 		return err
 	}
 	for _, entry := range albums {
-		if entry.IsDir() || path.Ext(entry.Name()) != ".json" {
+		fpath := path.Join(folder, "album", entry.Name())
+		if entry.IsDir() || !isDataFile(fpath) || HasJSONTwin(d, fpath, params) {
 			continue
 		}
-		fpath := path.Join(folder, "album", entry.Name())
 		err := ReadExportFile(ctx, d, fpath, params, func(data []byte) error {
 			return a.processAlbum(d, fpath, data, params)
 		})
@@ -160,7 +164,7 @@ func (a Archive) processContentFolder(ctx context.Context, d timeline.DirEntry, 
 }
 
 func (a Archive) processPosts(ctx context.Context, d timeline.DirEntry, fpath string, data []byte, params timeline.ImportParams) error {
-	posts, damaged, err := timeline.DecodeRecords[fbPost](data, "timestamp", "attachments", "title")
+	posts, damaged, err := DecodeEntries(a.pages, fpath, data, htmlPosts, "timestamp", "attachments", "title")
 	if err != nil {
 		return err
 	}
@@ -187,7 +191,7 @@ func (a Archive) processPosts(ctx context.Context, d timeline.DirEntry, fpath st
 
 		item := &timeline.Item{
 			Classification: timeline.ClassSocial,
-			Timestamp:      time.Unix(post.Timestamp, 0).UTC(), // these unix timestams are set in UTC
+			Timestamp:      unixTime(post.Timestamp), // these unix timestams are set in UTC
 			Owner:          a.owner,
 			Content: timeline.ItemData{
 				Data: timeline.StringData(postText),
@@ -295,8 +299,7 @@ func (a Archive) processPosts(ctx context.Context, d timeline.DirEntry, fpath st
 }
 
 func (a Archive) processAlbum(d timeline.DirEntry, fpath string, data []byte, params timeline.ImportParams) error {
-	var albumInfo fbAlbumMeta
-	damaged, err := decodeObject(data, &albumInfo)
+	albumInfo, damaged, err := decodeEntry(a.pages, fpath, data, htmlAlbum)
 	if err != nil {
 		return err
 	}
@@ -315,7 +318,7 @@ func (a Archive) processAlbum(d timeline.DirEntry, fpath string, data []byte, pa
 			Classification:       timeline.ClassMedia,
 			IntermediateLocation: entry.URI,
 			Owner:                a.owner,
-			Timestamp:            time.Unix(entry.CreationTimestamp, 0).UTC(), // this is not when the photo was taken, but we'll get that later, if it's in the actual photo itself
+			Timestamp:            unixTime(entry.CreationTimestamp), // this is not when the photo was taken, but we'll get that later, if it's in the actual photo itself
 			Content: timeline.ItemData{
 				Filename: path.Base(entry.URI),
 			},
@@ -428,7 +431,7 @@ func (a Archive) processMedia(ctx context.Context, tlDirEntry timeline.DirEntry,
 }
 
 func (a Archive) processPhotosOrVideos(ctx context.Context, d timeline.DirEntry, fpath string, data []byte, params timeline.ImportParams) error {
-	medias, damaged, err := timeline.DecodeRecords[fbArchiveMedia](data, "uri")
+	medias, damaged, err := DecodeEntries(a.pages, fpath, data, htmlPhotosOrVideos, "uri")
 	if err != nil {
 		return err
 	}
@@ -458,7 +461,7 @@ func (a Archive) processPhotosOrVideos(ctx context.Context, d timeline.DirEntry,
 }
 
 func (a Archive) processTaggedPlaces(ctx context.Context, _ timeline.DirEntry, fpath string, data []byte, params timeline.ImportParams) error {
-	taggedPlaces, damaged, err := timeline.DecodeRecords[fbTaggedPlace](data, "label_values", "fbid")
+	taggedPlaces, damaged, err := DecodeEntries(a.pages, fpath, data, htmlTaggedPlaces, "label_values", "fbid")
 	if err != nil {
 		return err
 	}
@@ -475,15 +478,15 @@ func (a Archive) processTaggedPlaces(ctx context.Context, _ timeline.DirEntry, f
 			Owner:          a.owner,
 			Classification: timeline.ClassLocation, // TODO: Technically, we don't have coordinates, should we make a new class?? (leaning toward no: a location can still be a visit to a named place, even if coords unknown; the class just means this person was logged at being at a place)
 		}
-		place := &timeline.Entity{
-			Type: timeline.EntityPlace,
-			Attributes: []timeline.Attribute{
+		place := &timeline.Entity{Type: timeline.EntityPlace}
+		if taggedPlace.FBID != "" {
+			place.Attributes = []timeline.Attribute{
 				{
 					Name:     "facebook_id",
 					Value:    taggedPlace.FBID,
 					Identity: true,
 				},
-			},
+			}
 		}
 
 		for _, label := range taggedPlace.LabelValues {
@@ -491,7 +494,7 @@ func (a Archive) processTaggedPlaces(ctx context.Context, _ timeline.DirEntry, f
 			case "Place name":
 				place.Name = FixString(label.Value)
 			case "Visit time":
-				visitItem.Timestamp = time.Unix(int64(label.TimestampValue), 0).UTC()
+				visitItem.Timestamp = unixTime(int64(label.TimestampValue))
 			case "Name of application used to tag this place":
 				visitItem.Metadata = timeline.Metadata{
 					"Source": label.Value,
@@ -515,7 +518,7 @@ func (a Archive) processTaggedPlaces(ctx context.Context, _ timeline.DirEntry, f
 }
 
 func (a Archive) processCheckins(ctx context.Context, _ timeline.DirEntry, fpath string, data []byte, params timeline.ImportParams) error {
-	checkIns, damaged, err := timeline.DecodeRecords[fbCheckIn](data, "timestamp", "label_values", "fbid")
+	checkIns, damaged, err := DecodeEntries(a.pages, fpath, data, htmlCheckIns, "timestamp", "label_values", "fbid")
 	if err != nil {
 		return err
 	}
@@ -529,7 +532,7 @@ func (a Archive) processCheckins(ctx context.Context, _ timeline.DirEntry, fpath
 		visitItem := &timeline.Item{
 			Owner:          a.owner,
 			Classification: timeline.ClassLocation,
-			Timestamp:      time.Unix(int64(checkIn.Timestamp), 0).UTC(),
+			Timestamp:      unixTime(int64(checkIn.Timestamp)),
 			Metadata: timeline.Metadata{
 				"Facebook ID": checkIn.FBID,
 			},
@@ -593,16 +596,19 @@ func (a Archive) processCheckins(ctx context.Context, _ timeline.DirEntry, fpath
 // will be returned with no error (because no error occurred while looking
 // for it; it is valid for multi-archive exports to not contain any except
 // in just one of the archives).
-func (Archive) loadProfileInfo(ctx context.Context, d timeline.DirEntry, params timeline.ImportParams) (profileInfo, error) {
+func (a Archive) loadProfileInfo(ctx context.Context, d timeline.DirEntry, params timeline.ImportParams) (profileInfo, error) {
 	var info profileInfo
 	for _, folder := range ActivityFolders(d, profileFolders...) {
 		for _, profileFolder := range profileFolders {
-			fpath := path.Join(folder, profileFolder, profileFilename)
+			fpath := path.Join(folder, profileFolder, profileFilenames[0])
+			if !d.FileExists(fpath) {
+				fpath = path.Join(folder, profileFolder, profileFilenames[1])
+			}
 			if !d.FileExists(fpath) {
 				continue
 			}
 			err := ReadExportFile(ctx, d, fpath, params, func(data []byte) error {
-				profiles, damaged, err := timeline.DecodeRecords[profileInfo](data, "name", "username")
+				profiles, damaged, err := DecodeEntries(a.pages, fpath, data, htmlProfile, "name", "username")
 				if err != nil {
 					return err
 				}
@@ -661,6 +667,7 @@ func (a *Archive) setOwnerEntity(ctx context.Context, d timeline.DirEntry, optio
 	}
 
 	name := FixString(profile.Name.FullName)
+	a.pages.Owner = name
 	a.owner.Name = name
 	a.owner.Attributes = append(a.owner.Attributes,
 		timeline.Attribute{
@@ -739,6 +746,14 @@ func FixString(malformed string) string {
 		return malformed
 	}
 	return string(final)
+}
+
+// unixTime returns the time, or the zero time if there is none.
+func unixTime(seconds int64) time.Time {
+	if seconds == 0 {
+		return time.Time{}
+	}
+	return time.Unix(seconds, 0).UTC()
 }
 
 var wroteOnOtherTimelineRegex = regexp.MustCompile(`.* wrote on (.*)'s timeline.`)

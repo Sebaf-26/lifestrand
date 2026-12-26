@@ -394,6 +394,7 @@ async function openRepository(repoPath, createIfNotExist) {
 	tlz.openRepos.push(repo);
 	await updateRepoOwners(true);
 	await updateItemClasses(true);
+	renderUnfinishedJobsInNav(repo);
 	return repo;
 }
 

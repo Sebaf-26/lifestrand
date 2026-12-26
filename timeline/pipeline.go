@@ -348,7 +348,7 @@ func (p *processor) downloadItemData(ctx context.Context, it *Item) error {
 			it.Content.MediaType = detectContentType(bufferedContent, it.Content.Filename)
 		}
 
-		if n < len(buf) && it.Content.isPlainTextOrMarkdown() {
+		if n < len(buf) && it.Content.isPlainTextOrMarkdown() && !it.Content.KeepAsFile {
 			// item's content is smaller than the buffer and is plaintext, so
 			// we can store this comfortably in the items table; move a string
 			// copy of it to the item and return

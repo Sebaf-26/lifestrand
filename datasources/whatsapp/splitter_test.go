@@ -94,6 +94,11 @@ func TestParseMessageHeader(t *testing.T) {
 			wantOK: false,
 		},
 		{
+			name:   "2-digit-year date with slashes (day and month ambiguous)",
+			line:   "12/10/24, 14:42 - Rosa: hi",
+			wantOK: false,
+		},
+		{
 			name:   "invalid date length",
 			line:   "[2024/12/3, 12:34] Bad: nope",
 			wantOK: false,

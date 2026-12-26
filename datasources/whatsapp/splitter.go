@@ -8,7 +8,7 @@ import (
 
 var lro = []byte{0xE2, 0x80, 0x8E} // U+200E (LRM)
 const (
-	dateLenShort = 8  // DD?MM?YY
+	dateLenShort = 8  // DD.MM.YY or DD-MM-YY
 	dateLenLong  = 10 // DD?MM?YYYY or YYYY?MM?DD
 	timeLenHM    = 5
 	timeLenHMS   = 8
@@ -205,9 +205,13 @@ func isDateLongYear(b []byte) bool {
 // isDateShortYear checks DD?MM?YY (2-digit year), eg. the format used by
 // some WhatsApp export locales: "22.08.18". There's no YY?MM?DD equivalent
 // in the wild, so only the day-first form is checked.
+//
+// Slashes are refused because US phones write MM/DD/YY: "12/10/24" is
+// December 10 there, and reading it day-first would silently file the
+// message under October 12.
 func isDateShortYear(b []byte) bool {
 	sep := b[2]
-	if sep != '-' && sep != '/' && sep != '.' {
+	if sep != '-' && sep != '.' {
 		return false
 	}
 	if !isDigit(b[0]) || !isDigit(b[1]) ||

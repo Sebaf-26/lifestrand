@@ -459,6 +459,24 @@ func TestHandoffVerify(t *testing.T) {
 	}
 }
 
+func TestHandoffTime(t *testing.T) {
+	original := time.Local
+	defer func() { time.Local = original }()
+	time.Local = time.FixedZone("somewhere", -7*60*60)
+
+	// as they are read from the database
+	const format = "2006-01-02 15:04"
+	unknownZone := time.Date(2023, 6, 10, 18, 30, 0, 0, time.Local).UTC()
+	if got := handoffTime(unknownZone, nil).Format(format); got != "2023-06-10 18:30" {
+		t.Errorf("time isn't what the clock said: %s", got)
+	}
+	offset := 2 * 60 * 60
+	knownZone := time.Date(2023, 6, 10, 18, 30, 0, 0, time.FixedZone("", offset))
+	if got := handoffTime(knownZone, &offset).Format(format); got != "2023-06-10 18:30" {
+		t.Errorf("time isn't in its own time zone: %s", got)
+	}
+}
+
 func TestHandoffSafeName(t *testing.T) {
 	for input, want := range map[string]string{
 		"beach.jpg":                       "beach.jpg",
@@ -502,23 +520,5 @@ there</h1><p onclick="x()">One<br>two <b>three</b></p><div>Four</div><svg><scrip
 	}
 	if want := "Hello there\n\nOne\ntwo three\n\nFour\nbadgood"; text != want {
 		t.Errorf("expected text %q, got %q", want, text)
-	}
-}
-
-func TestHandoffTime(t *testing.T) {
-	original := time.Local
-	defer func() { time.Local = original }()
-	time.Local = time.FixedZone("somewhere", -7*60*60)
-
-	// as they are read from the database
-	const format = "2006-01-02 15:04"
-	unknownZone := time.Date(2023, 6, 10, 18, 30, 0, 0, time.Local).UTC()
-	if got := handoffTime(unknownZone, nil).Format(format); got != "2023-06-10 18:30" {
-		t.Errorf("time isn't what the clock said: %s", got)
-	}
-	offset := 2 * 60 * 60
-	knownZone := time.Date(2023, 6, 10, 18, 30, 0, 0, time.FixedZone("", offset))
-	if got := handoffTime(knownZone, &offset).Format(format); got != "2023-06-10 18:30" {
-		t.Errorf("time isn't in its own time zone: %s", got)
 	}
 }

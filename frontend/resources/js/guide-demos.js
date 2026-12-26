@@ -1,94 +1,172 @@
-// Animated demos of the steps in the archive guide. They are drawings, not recordings
-// of the real websites, so nobody's account is shown and a step can be corrected here
-// when a website changes. Everything on screen is worked out from the current time,
+// Animated demos of the steps in the archive guide. They are redrawn to look like the
+// real websites, not recorded, so nobody's account is shown and a step can be corrected
+// here when a website changes. Everything on screen is worked out from the current time,
 // so a demo can be paused, stepped through, or saved as a video frame by frame.
 //
-// Each step has:
-//   n        the step's number in the written guide
-//   caption  what the person should do
+// Each step has one or more "beats", and each beat has:
 //   screen   which drawing to show
-//   scroll   how far down the screen has scrolled when the pointer arrives (optional)
+//   scroll   how far down the screen has scrolled by the end of the beat (optional)
 //   target   what the pointer goes to and clicks (optional)
-//   type     text that appears in the target after the click (optional)
-//   on       what gains the "on" class after the click (optional); an element whose
-//            data-group matches loses it, like a radio button
+//   type     text that appears in the address bar after the click (optional)
+//   on, off  what gains or loses the "on" class after the click (optional lists); an
+//            element with a data-group takes it from the others in its group
+//   length   how long the beat lasts, in milliseconds (optional)
+//
+// The Google screens follow pictures of Google Takeout from May 2026, and the
+// sign-in page as it was in December 2026.
+const googleName = '<span class="g-name"><i>G</i><i>o</i><i>o</i><i>g</i><i>l</i><i>e</i></span>';
+
+function googleProduct(name, description, color, ticked = true) {
+	return `
+		<div class="g-product">
+			<span class="g-icon" style="background: ${color}">${name[0]}</span>
+			<div><b>${name}</b><br><small>${description}</small></div>
+			<span class="g-tick ${ticked ? 'on' : ''}"></span>
+			<div class="g-chips"><span>Multiple formats</span></div>
+		</div>`;
+}
+
+function googleSelect(id, label, value, choices) {
+	return `
+		<small>${label}</small>
+		<div class="g-select g-select-${id}" data-el="${id}">
+			${choices.map((choice, i) => `<span class="g-value ${choice === value ? 'on' : ''}" data-group="${id}-value" data-el="${id}-value-${i}">${choice}</span>`).join('')}
+			<div class="g-menu" data-el="${id}-menu">${choices.map((choice, i) => `<div data-el="${id}-${i}">${choice}</div>`).join('')}</div>
+		</div>`;
+}
+
 const archiveDemos = {
 	google: {
-		title: 'Google',
 		screens: {
-			signin: `
-				<div class="demo-panel demo-center">
-					<div class="demo-title">Sign in to Google</div>
-					<div class="demo-field">you@gmail.com</div>
-					<div class="demo-field">••••••••••</div>
-					<div class="demo-button" data-el="signin">Sign in</div>
+			email: `
+				<div class="g-signin">
+					${googleName}
+					<h1>Sign in</h1>
+					<p>Use your Google Account</p>
+					<div class="g-field"><small>Email or phone</small>you@gmail.com</div>
+					<div class="g-end"><span class="g-link">Create account</span><span class="g-square" data-el="email-next">Next</span></div>
+				</div>`,
+			password: `
+				<div class="g-signin">
+					${googleName}
+					<h1>Welcome</h1>
+					<p>you@gmail.com</p>
+					<div class="g-field"><small>Enter your password</small>••••••••••</div>
+					<div class="g-end"><span class="g-link">Forgot password?</span><span class="g-square" data-el="password-next">Next</span></div>
 				</div>`,
 			list: `
-				<div class="demo-panel">
-					<div class="demo-title">Choose what to include</div>
-					${['Calendar', 'Contacts', 'Drive', 'Google Photos', 'Keep', 'Location history', 'Mail', 'Tasks', 'YouTube'].map(name => `
-						<div class="demo-row">${name}<span class="demo-tick on"></span></div>`).join('')}
-					<div class="demo-row demo-row-end"><div class="demo-button" data-el="next">Next step</div></div>
+				<div class="g-bar">← &nbsp; Google Takeout</div>
+				<div class="g-section g-stuck"><i>1</i>Select data to include<small>65 of 66 selected</small></div>
+				<div class="demo-scroll">
+					<div class="g-card">
+						<div class="g-products"><b>Products</b><span class="g-link">Deselect all</span></div>
+						${googleProduct('Access Log Activity', 'Collection of account activity logs', '#5f6368', false)}
+						${googleProduct('Alerts', 'User Google Alerts subscriptions', '#f2a600')}
+						${googleProduct('Calendar', 'Your calendar data', '#1a73e8')}
+						${googleProduct('Contacts', 'Your contacts and their photos', '#1a73e8')}
+						${googleProduct('Drive', 'Files that you own in Drive', '#188038')}
+						${googleProduct('Google Photos', 'Your photos and videos from Google Photos', '#d93025')}
+						${googleProduct('Mail', 'Messages and attachments in Gmail', '#d93025')}
+						${googleProduct('YouTube and YouTube Music', 'Your videos, comments and history', '#d93025')}
+						<div class="g-end g-foot"><span></span><span class="g-round" data-el="next">Next step</span></div>
+					</div>
 				</div>`,
 			options: `
-				<div class="demo-panel">
-					<div class="demo-option"><div>Delivery method</div>
-						<span class="demo-choice" data-group="delivery" data-el="email">Send download link via email</span>
-						<span class="demo-choice" data-group="delivery">Add to Drive</span>
+				<div class="g-bar">← &nbsp; Google Takeout</div>
+				<div class="g-section g-stuck"><i>2</i>Choose file type, frequency &amp; destination</div>
+				<div class="demo-scroll">
+					<div class="g-card g-options">
+						<b>Destination</b>
+						${googleSelect('send', 'Transfer to:', 'Send download link via email', ['Send download link via email', 'Add to Drive', 'Add to Dropbox', 'Add to Box'])}
+						<b>Frequency</b>
+						<div class="g-radio" data-group="often" data-el="once">Export once<br><small>1 export</small></div>
+						<div class="g-radio" data-group="often">Export every 2 months for 1 year<br><small>6 exports</small></div>
+						<b>File type &amp; size</b>
+						${googleSelect('type', 'File type:', '.zip', ['.zip', '.tgz'])}
+						<small>Zip files can be opened on almost any computer</small>
+						${googleSelect('size', 'File size:', '2 GB', ['1 GB', '2 GB', '4 GB', '10 GB', '50 GB'])}
+						<div class="g-end g-foot"><span></span><span class="g-round" data-el="create">Create export</span></div>
 					</div>
-					<div class="demo-option"><div>How often</div>
-						<span class="demo-choice" data-group="often" data-el="once">One-time archive</span>
-						<span class="demo-choice" data-group="often">Every 2 months</span>
+				</div>`,
+			progress: `
+				<div class="g-bar">← &nbsp; Google Takeout</div>
+				<div class="demo-scroll">
+					<div class="g-card g-done">
+						<div class="g-section"><i>✓</i>Select data to include<small>65 of 66 selected</small></div>
+						<div class="g-section"><i>✓</i>Choose file type, frequency &amp; destination</div>
 					</div>
-					<div class="demo-option"><div>File type</div>
-						<span class="demo-choice" data-group="type" data-el="zip">.zip</span>
-						<span class="demo-choice" data-group="type">.tgz</span>
-					</div>
-					<div class="demo-option"><div>File size</div>
-						<span class="demo-choice on" data-group="size">2 GB</span>
-						<span class="demo-choice" data-group="size">10 GB</span>
-						<span class="demo-choice" data-group="size" data-el="size">50 GB</span>
-					</div>
-					<div class="demo-row demo-row-end"><div class="demo-button" data-el="create">Create export</div></div>
-					<div class="demo-cover" data-el="started">
-						<div class="demo-title">Your archive is being made</div>
-						<div>This can take a few minutes or a few days.</div>
+					<div class="g-card g-progress">
+						<b>Export progress</b>
+						<p>Google is creating a copy of your data.<br>This process can take a long time (possibly hours or days) to complete. You’ll receive an email when your export is done.</p>
 					</div>
 				</div>`,
 			mail: `
-				<div class="demo-panel">
-					<div class="demo-mail-from">From: Google</div>
-					<div class="demo-title">Your archive is ready</div>
-					<p>You asked for a copy of your data.</p>
-					<div class="demo-button" data-el="open">Download archive</div>
+				<div class="g-mail">
+					<h1>Your Google data is ready to download</h1>
+					<p><b>Google Takeout</b> <small>&lt;noreply@google.com&gt;<br>to me</small></p>
+					<div class="g-letter">
+						${googleName}
+						<h1>Your account, your data.</h1>
+						<p>We’ve finished creating a copy of the Google data you requested.</p>
+						<span class="g-square" data-el="manage">Manage Google Takeout request</span>
+					</div>
 				</div>`,
 			files: `
-				<div class="demo-panel">
-					<div class="demo-title">Your files</div>
-					<div class="demo-row">Part 1 of 2 <div class="demo-button" data-el="file1">Download</div></div>
-					<div class="demo-row">Part 2 of 2 <div class="demo-button" data-el="file2">Download</div></div>
+				<div class="g-bar">← &nbsp; Google Takeout</div>
+				<div class="g-shade"></div>
+				<div class="g-dialog">
+					<h1>Download data</h1>
+					<div>Part 1 of 2<span class="g-download" data-el="file-1">Download</span></div>
+					<div>Part 2 of 2<span class="g-download" data-el="file-2">Download</span></div>
 				</div>`
 		},
 		steps: [
-			{ n: 1, caption: 'Go to takeout.google.com', screen: 'blank', target: 'address', type: 'takeout.google.com' },
-			{ n: 1, caption: 'Sign in with your own account', screen: 'signin', target: 'signin' },
-			{ n: 2, caption: 'Most boxes are already ticked. Leave them as they are.', screen: 'list' },
-			{ n: 3, caption: 'Scroll to the bottom and click “Next step”', screen: 'list', scroll: 330, target: 'next' },
-			{ n: 4, caption: 'Choose “Send download link via email”', screen: 'options', target: 'email', on: 'email' },
-			{ n: 5, caption: 'Choose “One-time archive”', screen: 'options', target: 'once', on: 'once' },
-			{ n: 6, caption: 'For file type, choose “.zip”', screen: 'options', target: 'zip', on: 'zip' },
-			{ n: 7, caption: 'For size, choose “50 GB”', screen: 'options', target: 'size', on: 'size' },
-			{ n: 8, caption: 'Click “Create export”', screen: 'options', target: 'create', on: 'started' },
-			{ n: 1, part: 'Download it', caption: 'Later, in Google’s email, click “Download archive”', screen: 'mail', address: 'Your email', target: 'open' },
-			{ n: 2, part: 'Download it', caption: 'Download every file. There may be more than one.', screen: 'files', address: 'takeout.google.com', target: 'file1', on: 'file1' },
-			{ n: 2, part: 'Download it', caption: 'Download every file. There may be more than one.', screen: 'files', target: 'file2', on: 'file2' }
+			{ n: 1, caption: 'Go to takeout.google.com', beats: [
+				{ screen: 'blank', target: 'address', type: 'takeout.google.com' }
+			] },
+			{ n: 1, caption: 'Sign in with your own account', beats: [
+				{ screen: 'email', target: 'email-next', length: 4000 },
+				{ screen: 'password', target: 'password-next', length: 4000 }
+			] },
+			{ n: 2, caption: 'Most boxes are already ticked. Leave them as they are.', beats: [
+				{ screen: 'list' }
+			] },
+			{ n: 3, caption: 'Scroll to the bottom and click “Next step”', beats: [
+				{ screen: 'list', scroll: 745, target: 'next' }
+			] },
+			{ n: 4, caption: 'Under “Transfer to”, choose “Send download link via email”', beats: [
+				{ screen: 'options', target: 'send', on: ['send-menu'], length: 3900 },
+				{ screen: 'options', target: 'send-0', on: ['send-value-0'], off: ['send-menu'], length: 4800 }
+			] },
+			{ n: 5, caption: 'Choose “Export once”', beats: [
+				{ screen: 'options', target: 'once', on: ['once'] }
+			] },
+			{ n: 6, caption: 'For file type, choose “.zip”', beats: [
+				{ screen: 'options', scroll: 230, target: 'type', on: ['type-menu'], length: 3900 },
+				{ screen: 'options', scroll: 230, target: 'type-0', on: ['type-value-0'], off: ['type-menu'], length: 4800 }
+			] },
+			{ n: 7, caption: 'For file size, choose “50 GB”', beats: [
+				{ screen: 'options', scroll: 437, target: 'size', on: ['size-menu'], length: 3900 },
+				{ screen: 'options', scroll: 437, target: 'size-4', on: ['size-value-4'], off: ['size-menu'], length: 4800 }
+			] },
+			{ n: 8, caption: 'Click “Create export”', beats: [
+				{ screen: 'options', scroll: 437, target: 'create', length: 4000 },
+				{ screen: 'progress', length: 3500 }
+			] },
+			{ n: 1, part: 'Download it', caption: 'Later, click the blue button in Google’s email', beats: [
+				{ screen: 'mail', address: 'Your email', target: 'manage' }
+			] },
+			{ n: 2, part: 'Download it', caption: 'Download every file. There may be more than one.', beats: [
+				{ screen: 'files', address: 'takeout.google.com', target: 'file-1', on: ['file-1'], length: 4000 },
+				{ screen: 'files', target: 'file-2', on: ['file-2'] }
+			] }
 		]
 	}
 };
 
 class ArchiveDemo {
-	// times within a step, in milliseconds
-	static stepLength = 5500;
+	// times within a beat, in milliseconds
+	static beatLength = 5500;
 	static moveStart = 1400;
 	static moveEnd = 2800;
 	static click = 3100;
@@ -97,7 +175,12 @@ class ArchiveDemo {
 	constructor(container, demo) {
 		this.demo = demo;
 		this.time = 0;
-		this.length = demo.steps.length * ArchiveDemo.stepLength;
+		this.length = 0;
+		this.beats = demo.steps.flatMap((step, stepIndex) => step.beats.map(beat => {
+			const start = this.length;
+			this.length += beat.length || ArchiveDemo.beatLength;
+			return { ...beat, step, stepIndex, start, end: this.length };
+		}));
 		this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 		container.innerHTML = `
@@ -108,7 +191,7 @@ class ArchiveDemo {
 						<div class="demo-screen" data-screen="blank"></div>
 						${Object.entries(demo.screens).map(([name, html]) => `<div class="demo-screen" data-screen="${name}">${html}</div>`).join('')}
 					</div>
-					<div class="demo-note">Drawing. The real page will look different.</div>
+					<div class="demo-note">Made for this guide. Your screen may look a little different.</div>
 					<div class="demo-caption"><span class="demo-number"></span><span class="demo-caption-text"></span></div>
 					<div class="demo-ripple"></div>
 					<svg class="demo-pointer" viewBox="0 0 24 24"><path d="M4 2l15 12h-7l4 7.5l-3 1.5l-4 -7.7l-5 4.7z"/></svg>
@@ -143,7 +226,12 @@ class ArchiveDemo {
 	}
 
 	stepIndex() {
-		return Math.min(Math.floor(this.time / ArchiveDemo.stepLength), this.demo.steps.length - 1);
+		return this.beats[this.beatIndex()].stepIndex;
+	}
+
+	beatIndex() {
+		const index = this.beats.findIndex(beat => this.time < beat.end);
+		return index < 0 ? this.beats.length - 1 : index;
 	}
 
 	play() {
@@ -173,7 +261,7 @@ class ArchiveDemo {
 	// someone stepping through by hand sees the finished step, not the start of it
 	goTo(index) {
 		index = Math.max(0, Math.min(index, this.demo.steps.length - 1));
-		this.time = (index + 1) * ArchiveDemo.stepLength - 1;
+		this.time = this.beats.findLast(beat => beat.stepIndex === index).end - 1;
 		this.pause();
 		this.render();
 		this.live.innerText = this.describe(this.demo.steps[index]);
@@ -204,10 +292,9 @@ class ArchiveDemo {
 	}
 
 	showScreen(name, scroll) {
-		$$('.demo-screen', this.stage).forEach(el => {
-			el.classList.toggle('d-block', el.dataset.screen === name);
-			el.style.transform = `translateY(${-scroll}px)`;
-		});
+		$$('.demo-screen', this.stage).forEach(el => el.classList.toggle('d-block', el.dataset.screen === name));
+		const scroller = $(`[data-screen=${name}] .demo-scroll`, this.stage);
+		if (scroller) scroller.style.transform = `translateY(${-scroll}px)`;
 	}
 
 	turnOn(name) {
@@ -219,58 +306,68 @@ class ArchiveDemo {
 	}
 
 	render() {
-		const { moveStart, moveEnd, click, typeLength, stepLength } = ArchiveDemo;
-		const index = this.stepIndex();
-		const step = this.demo.steps[index];
-		const now = this.time - index * stepLength;
+		const { moveStart, moveEnd, click, typeLength } = ArchiveDemo;
+		const index = this.beatIndex();
+		const beat = this.beats[index];
+		const now = this.time - beat.start;
 
-		let moved = Math.max(0, Math.min((now - moveStart) / (moveEnd - moveStart), 1));
-		moved = this.reducedMotion ? Math.round(moved) : moved * moved * (3 - 2 * moved);
-		const clicked = step.target && now >= click;
+		// a value that goes smoothly from 0 to 1 between two times
+		const progress = (from, to) => {
+			const x = Math.max(0, Math.min((now - from) / (to - from), 1));
+			return this.reducedMotion ? Math.round(x) : x * x * (3 - 2 * x);
+		};
+		const clicked = beat.target && now >= click;
 
 		// replay everything that was clicked before now
 		$$('.on', this.stage).forEach(el => el.classList.remove('on'));
 		this.initiallyOn.forEach(el => el.classList.add('on'));
 		let address = '';
-		this.demo.steps.slice(0, index + 1).forEach((s, i) => {
+		this.beats.slice(0, index + 1).forEach((b, i) => {
 			const done = i < index || clicked;
-			if (s.on && done) this.turnOn(s.on);
-			if (s.type && done) {
-				const typed = i < index ? 1 : Math.min((now - click) / typeLength, 1);
-				address = s.type.slice(0, Math.ceil(s.type.length * typed));
+			if (done) {
+				b.on?.forEach(name => this.turnOn(name));
+				b.off?.forEach(name => this.el(name).classList.remove('on'));
 			}
-			if (s.address) address = s.address;
+			if (b.type && done) {
+				const typed = i < index ? 1 : Math.min((now - click) / typeLength, 1);
+				address = b.type.slice(0, Math.ceil(b.type.length * typed));
+			}
+			if (b.address) address = b.address;
 		});
 		this.el('address').innerText = address;
 
-		// the pointer waits where the last click was, then goes to this step's target;
+		// the pointer waits where the last click was, then goes to this beat's target;
 		// its start is measured on the screen where that click happened
-		const previous = this.demo.steps.slice(0, index).findLast(s => s.target);
+		const previous = this.beats.slice(0, index).findLast(b => b.target);
 		let from = { x: 480, y: 330 };
 		if (previous) {
 			this.showScreen(previous.screen, previous.scroll || 0);
 			from = this.middleOf(previous.target);
 		}
-		// scrolling happens before the pointer sets off
-		const scrolled = this.reducedMotion ? 1 : Math.max(0, Math.min(now / moveStart, 1));
-		this.showScreen(step.screen, step.scroll || 0);
-		const to = step.target ? this.middleOf(step.target) : from;
-		this.showScreen(step.screen, (step.scroll || 0) * scrolled);
 
+		// scrolling happens before the pointer sets off
+		const scrollTo = beat.scroll || 0;
+		const before = this.beats[index - 1];
+		const scrollFrom = before?.screen === beat.screen ? before.scroll || 0 : 0;
+		this.showScreen(beat.screen, scrollTo);
+		const to = beat.target ? this.middleOf(beat.target) : from;
+		this.showScreen(beat.screen, scrollFrom + (scrollTo - scrollFrom) * progress(0, moveStart));
+
+		const moved = progress(moveStart, moveEnd);
 		const x = from.x + (to.x - from.x) * moved;
 		const y = from.y + (to.y - from.y) * moved;
 		$('.demo-pointer', this.stage).style.transform = `translate(${x}px, ${y}px)`;
 
 		const ripple = clicked ? Math.min((now - click) / 600, 1) : 1;
 		const rippleEl = $('.demo-ripple', this.stage);
-		rippleEl.style.opacity = 1 - ripple;
+		rippleEl.style.opacity = (1 - ripple) * 0.7;
 		rippleEl.style.transform = `translate(${to.x}px, ${to.y}px) scale(${this.reducedMotion ? 1 : 0.3 + ripple})`;
 
 		$$('.demo-target', this.stage).forEach(el => el.classList.remove('demo-target'));
-		if (step.target && now >= moveStart) this.el(step.target).classList.add('demo-target');
+		if (beat.target && now >= moveStart) this.el(beat.target).classList.add('demo-target');
 
-		$('.demo-number', this.stage).innerText = step.n;
-		$('.demo-caption-text', this.stage).innerText = step.caption;
-		this.position.innerText = `${step.part || 'Ask for your archive'}: step ${step.n}`;
+		$('.demo-number', this.stage).innerText = beat.step.n;
+		$('.demo-caption-text', this.stage).innerText = beat.step.caption;
+		this.position.innerText = `${beat.step.part || 'Ask for your archive'}: step ${beat.step.n}`;
 	}
 }

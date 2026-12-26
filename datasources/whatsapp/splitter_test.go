@@ -94,8 +94,34 @@ func TestParseMessageHeader(t *testing.T) {
 			wantOK: false,
 		},
 		{
-			name:   "2-digit-year date with slashes (day and month ambiguous)",
-			line:   "12/10/24, 14:42 - Rosa: hi",
+			name:     "US dash, no padding, narrow no-break space",
+			line:     "8/22/18, 2:42\u202FPM - Rosa: hi",
+			wantOK:   true,
+			wantDate: "8/22/18",
+			wantTime: "2:42\u202FPM",
+			wantName: "Rosa",
+			wantLen:  len("8/22/18, 2:42\u202FPM - Rosa: "),
+		},
+		{
+			name:     "US bracket with seconds",
+			line:     "[8/22/18, 2:42:10 PM] Rosa: hi",
+			wantOK:   true,
+			wantDate: "8/22/18",
+			wantTime: "2:42:10 PM",
+			wantName: "Rosa",
+			wantLen:  len("[8/22/18, 2:42:10 PM] Rosa: "),
+		},
+		{
+			name:     "notice without a sender",
+			line:     "8/22/18, 2:42 PM - Rosa left\n8/22/18, 2:43 PM - Ann: bye",
+			wantOK:   true,
+			wantDate: "8/22/18",
+			wantTime: "2:42 PM",
+			wantLen:  len("8/22/18, 2:42 PM - "),
+		},
+		{
+			name:   "impossible in either order",
+			line:   "31/13/24, 12:34 - Bad: nope",
 			wantOK: false,
 		},
 		{
@@ -218,7 +244,7 @@ func TestChatSplitTwoMessagesShortYear(t *testing.T) {
 }
 
 func TestParseTimeShortYear(t *testing.T) {
-	got, err := parseTime("22.08.18", "14:42")
+	got, err := parseTime("22.08.18", "14:42", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -230,7 +256,7 @@ func TestParseTimeShortYear(t *testing.T) {
 
 func TestParseTimeShortYearPivot(t *testing.T) {
 	// Go's "06" layout token pivots at 68/69: 00-68 -> 2000-2068, 69-99 -> 1969-1999.
-	got, err := parseTime("15.03.99", "08:00")
+	got, err := parseTime("15.03.99", "08:00", false)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}

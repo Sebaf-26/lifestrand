@@ -6,18 +6,22 @@ import "strings"
 // message data (a deleted message, media omitted from an export without
 // media, etc.). Export variants that include the LRO marker (U+200E) let us
 // drop these generically, since only the text before the first LRO in a
-// message is ever kept (see FileImport). Some export locales (eg. German)
+// message is ever kept (see FileImport). Some exports (eg. from Android)
 // omit that marker entirely, so these exact phrases are matched directly as
 // a fallback for those.
 var deletedMessagePlaceholders = []string{
+	"This message was deleted",
+	"You deleted this message",
 	"Diese Nachricht wurde gelöscht.", // German: "This message was deleted."
 }
 
 var mediaOmittedPlaceholders = []string{
+	"<Media omitted>",
 	"<Medien ausgeschlossen>", // German: "<Media omitted>"
 }
 
 var editedMessageSuffixes = []string{
+	"<This message was edited>",
 	"<Diese Nachricht wurde bearbeitet.>", // German: "<This message was edited>"
 }
 

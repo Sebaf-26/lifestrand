@@ -3,22 +3,12 @@ package whatsapp
 import (
 	"bufio"
 	"bytes"
-	"strconv"
 )
 
 var lro = []byte{0xE2, 0x80, 0x8E} // U+200E (LRM)
 const (
-	dateLenShort = 8  // DD.MM.YY or DD-MM-YY
-	dateLenLong  = 10 // DD?MM?YYYY or YYYY?MM?DD
-	timeLenHM    = 5
-	timeLenHMS   = 8
-	splitTwo     = 2
-	minYear      = 1
-	minMonth     = 1
-	maxMonth     = 12
-	minDay       = 1
-	maxDay       = 31
-	scanOffset   = 4
+	splitTwo   = 2
+	scanOffset = 4
 )
 
 type messageHeader struct {
@@ -26,7 +16,7 @@ type messageHeader struct {
 	HasLRO    bool
 	Date      string
 	Time      string
-	Name      string
+	Name      string // empty for WhatsApp's own notices, which have no sender
 }
 
 func chatSplit(data []byte, atEOF bool) (advance int, token []byte, err error) {
@@ -49,6 +39,11 @@ func chatSplit(data []byte, atEOF bool) (advance int, token []byte, err error) {
 // findMessageStart returns the index of the next message start at or after offset, or -1 if none.
 func findMessageStart(data []byte, offset int) int {
 	for i := offset; i < len(data); i++ {
+		// Only at the start of a line; otherwise the "2/10/24" in "12/10/24"
+		// or a date quoted in someone's message would look like a new message
+		if i > 0 && data[i-1] != '\n' {
+			continue
+		}
 		c := data[i]
 		if c != '[' && (c < '0' || c > '9') && c != lro[0] {
 			continue
@@ -76,8 +71,13 @@ func parseMessageHeader(b []byte) (messageHeader, bool) {
 		h.HasLRO = true
 		b = b[len(lro):]
 	}
-	if len(b) < dateLenShort {
+	if len(b) == 0 {
 		return messageHeader{}, false
+	}
+
+	// The header is always on one line, so don't look for it any further
+	if eol := bytes.IndexByte(b, '\n'); eol != -1 {
+		b = b[:eol]
 	}
 
 	// Standard WhatsApp export:
@@ -134,13 +134,20 @@ func parseMessageHeader(b []byte) (messageHeader, bool) {
 	timeStr := parts2[0]
 	nameAndMsg := parts2[1]
 
-	nameEnd := bytes.Index(nameAndMsg, []byte(": "))
-	if nameEnd <= 0 {
-		return messageHeader{}, false
-	}
-
 	h.Date = string(dateStr)
 	h.Time = string(timeStr)
+
+	nameEnd := bytes.Index(nameAndMsg, []byte(": "))
+	if nameEnd <= 0 {
+		// A notice, eg. "12/10/24, 2:42 PM - Rosa left". It starts a new
+		// message, so that it isn't taken as more of the previous one
+		h.HeaderLen = len(dateStr) + len(", ") + len(timeStr) + len(" - ")
+		if h.HasLRO {
+			h.HeaderLen += len(lro)
+		}
+		return h, true
+	}
+
 	h.Name = string(nameAndMsg[:nameEnd])
 
 	hLen := len(dateStr) + len(", ") + len(timeStr) + len(" - ") + nameEnd + len(": ")
@@ -155,90 +162,11 @@ func parseMessageHeader(b []byte) (messageHeader, bool) {
 }
 
 func isDate(b []byte) bool {
-	switch len(b) {
-	case dateLenLong:
-		return isDateLongYear(b)
-	case dateLenShort:
-		return isDateShortYear(b)
-	default:
-		return false
-	}
-}
-
-// isDateLongYear checks YYYY?MM?DD or DD?MM?YYYY (4-digit year).
-func isDateLongYear(b []byte) bool {
-	sep4 := b[4]
-	sep2 := b[2]
-
-	// YYYY?MM?DD
-	if sep4 == '-' || sep4 == '/' || sep4 == '.' {
-		if !isDigit(b[0]) || !isDigit(b[1]) || !isDigit(b[2]) || !isDigit(b[3]) ||
-			!isDigit(b[5]) || !isDigit(b[6]) || !isDigit(b[8]) || !isDigit(b[9]) ||
-			b[7] != sep4 {
-			return false
-		}
-
-		year, _ := strconv.Atoi(string(b[0:4]))
-		month, _ := strconv.Atoi(string(b[5:7]))
-		day, _ := strconv.Atoi(string(b[8:10]))
-		return year >= minYear && month >= minMonth && month <= maxMonth && day >= minDay && day <= maxDay
-	}
-
-	// DD?MM?YYYY
-	if sep2 == '-' || sep2 == '/' || sep2 == '.' {
-		if !isDigit(b[0]) || !isDigit(b[1]) ||
-			!isDigit(b[3]) || !isDigit(b[4]) ||
-			!isDigit(b[6]) || !isDigit(b[7]) || !isDigit(b[8]) || !isDigit(b[9]) ||
-			b[2] != sep2 || b[5] != sep2 {
-			return false
-		}
-
-		day, _ := strconv.Atoi(string(b[0:2]))
-		month, _ := strconv.Atoi(string(b[3:5]))
-		year, _ := strconv.Atoi(string(b[6:10]))
-		return year >= minYear && month >= minMonth && month <= maxMonth && day >= minDay && day <= maxDay
-	}
-
-	return false
-}
-
-// isDateShortYear checks DD?MM?YY (2-digit year), eg. the format used by
-// some WhatsApp export locales: "22.08.18". There's no YY?MM?DD equivalent
-// in the wild, so only the day-first form is checked.
-//
-// Slashes are refused because US phones write MM/DD/YY: "12/10/24" is
-// December 10 there, and reading it day-first would silently file the
-// message under October 12.
-func isDateShortYear(b []byte) bool {
-	sep := b[2]
-	if sep != '-' && sep != '.' {
-		return false
-	}
-	if !isDigit(b[0]) || !isDigit(b[1]) ||
-		!isDigit(b[3]) || !isDigit(b[4]) ||
-		!isDigit(b[6]) || !isDigit(b[7]) ||
-		b[5] != sep {
-		return false
-	}
-
-	day, _ := strconv.Atoi(string(b[0:2]))
-	month, _ := strconv.Atoi(string(b[3:5]))
-	return month >= minMonth && month <= maxMonth && day >= minDay && day <= maxDay
+	_, ok := parseChatDate(b)
+	return ok
 }
 
 func isTime(b []byte) bool {
-	if len(b) != timeLenHM && len(b) != timeLenHMS {
-		return false
-	}
-	if !isDigit(b[0]) || !isDigit(b[1]) || b[2] != ':' || !isDigit(b[3]) || !isDigit(b[4]) {
-		return false
-	}
-	if len(b) == timeLenHM {
-		return true
-	}
-	return b[5] == ':' && isDigit(b[6]) && isDigit(b[7])
-}
-
-func isDigit(c byte) bool {
-	return c >= '0' && c <= '9'
+	_, ok := parseClock(b)
+	return ok
 }

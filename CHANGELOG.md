@@ -21,6 +21,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - L'immagine Docker usa una versione fissa di libvips e conosce i fusi orari.
 
 ### Corretto
+- Portainer cercava l'immagine su Docker Hub invece di costruirla.
 - I file JSON di Dawarich oltre i 4 KB non venivano riconosciuti.
 - Reimportare foto con persone riconosciute dava errore e non aggiornava il collegamento.
 - Precedente e successiva nella galleria con foto di fusi orari diversi (da ralfebert).

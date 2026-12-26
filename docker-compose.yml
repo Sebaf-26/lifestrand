@@ -8,7 +8,6 @@ services:
   timelinize:
     build:
       context: .
-    image: timelinize:local
     container_name: timelinize
     restart: unless-stopped
     user: "0:0"

@@ -178,6 +178,8 @@ tlz.pageControllers = {
 			guidePageMain();
 		},
 		unload() {
+			guideDemos.forEach(demo => demo.destroy());
+			guideDemos = [];
 			$('header.application-bar').classList.remove('d-none');
 		}
 	},

@@ -67,3 +67,250 @@
 		break-before: page;
 	}
 }
+
+/* animated demos of the steps; sizes are for a 960 x 540 drawing that is scaled to fit */
+.archive-guide .guide-demo {
+	margin: 1.25rem 0 2rem;
+}
+
+.demo-frame {
+	position: relative;
+	aspect-ratio: 16 / 9;
+	overflow: hidden;
+	border: 1px solid #c3cad4;
+	border-radius: 8px;
+}
+
+.demo-stage {
+	position: absolute;
+	width: 960px;
+	height: 540px;
+	transform-origin: 0 0;
+	background: #e9eef4;
+	color: #1b2733;
+	font-size: 22px;
+	line-height: 1.4;
+}
+
+.demo-address {
+	position: absolute;
+	top: 12px;
+	left: 24px;
+	right: 24px;
+	height: 40px;
+	padding: 4px 20px;
+	border-radius: 20px;
+	background: #fff;
+}
+
+.demo-address span {
+	display: block;
+	min-height: 1.4em;
+}
+
+.demo-view {
+	position: absolute;
+	top: 64px;
+	left: 0;
+	right: 0;
+	height: 386px;
+	overflow: hidden;
+	background: #fff;
+}
+
+.demo-screen {
+	display: none;
+}
+
+.demo-panel {
+	position: relative;
+	width: 780px;
+	margin: 0 auto;
+	padding: 20px 0;
+}
+
+.demo-center {
+	width: 420px;
+	text-align: center;
+}
+
+.demo-title {
+	font-size: 28px;
+	font-weight: 600;
+	margin-bottom: 14px;
+}
+
+.demo-field {
+	margin-bottom: 14px;
+	padding: 8px 16px;
+	border: 2px solid #8793a1;
+	border-radius: 6px;
+	text-align: left;
+}
+
+.demo-button {
+	display: inline-block;
+	padding: 8px 24px;
+	border-radius: 6px;
+	background: #1f5fa8;
+	color: #fff;
+	font-weight: 600;
+}
+
+.demo-button.on {
+	background: #2b6e3f;
+}
+
+.demo-button.on::after {
+	content: ' ✓';
+}
+
+.demo-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	min-height: 54px;
+	padding: 6px 0;
+	border-bottom: 1px solid #d5dbe3;
+}
+
+.demo-row-end {
+	justify-content: flex-end;
+	border: 0;
+	padding-top: 14px;
+}
+
+.demo-tick {
+	width: 28px;
+	height: 28px;
+	border-radius: 5px;
+	background: #1f5fa8;
+	color: #fff;
+	text-align: center;
+	line-height: 28px;
+}
+
+.demo-tick::after {
+	content: '✓';
+}
+
+.demo-option {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+	height: 66px;
+	border-bottom: 1px solid #d5dbe3;
+}
+
+.demo-option > div {
+	width: 190px;
+	font-weight: 600;
+}
+
+.demo-choice {
+	padding: 6px 16px;
+	border: 2px solid #8793a1;
+	border-radius: 6px;
+}
+
+.demo-choice.on {
+	border-color: #1f5fa8;
+	background: #1f5fa8;
+	color: #fff;
+}
+
+.demo-cover {
+	display: none;
+	position: absolute;
+	inset: 0 -90px;
+	padding-top: 120px;
+	background: #fff;
+	text-align: center;
+}
+
+.demo-cover.on {
+	display: block;
+}
+
+.demo-mail-from {
+	margin-bottom: 14px;
+	padding-bottom: 14px;
+	border-bottom: 1px solid #d5dbe3;
+}
+
+.demo-target {
+	outline: 4px solid #e08a00;
+	outline-offset: 4px;
+}
+
+.demo-note {
+	position: absolute;
+	right: 0;
+	bottom: 90px;
+	padding: 2px 12px;
+	background: #e9eef4;
+	font-size: 16px;
+}
+
+.demo-caption {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 0;
+	height: 90px;
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	padding: 0 24px;
+	background: #14283d;
+	color: #fff;
+	font-size: 29px;
+	font-weight: 600;
+}
+
+.demo-number {
+	flex: none;
+	width: 52px;
+	height: 52px;
+	border-radius: 50%;
+	background: #fff;
+	color: #14283d;
+	text-align: center;
+	line-height: 52px;
+}
+
+.demo-pointer {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 44px;
+	height: 44px;
+	fill: #111;
+	stroke: #fff;
+	stroke-width: 1.5;
+}
+
+.demo-ripple {
+	position: absolute;
+	top: -40px;
+	left: -40px;
+	width: 80px;
+	height: 80px;
+	border-radius: 50%;
+	background: #e08a00;
+	opacity: 0;
+}
+
+.demo-controls {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+	margin-top: 0.75rem;
+}
+
+@media print {
+	.archive-guide .guide-demo {
+		display: none;
+	}
+}

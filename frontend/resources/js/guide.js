@@ -19,7 +19,11 @@ function renderDownloadBy(row) {
 		: '';
 }
 
+let guideDemos = [];
+
 function guidePageMain() {
+	guideDemos = [...$$('.guide-demo')].map(el => new ArchiveDemo(el, archiveDemos[el.dataset.demoOf]));
+
 	// without a finished timeline, most of the app can't be used yet, so
 	// only offer the way back to setup
 	const timelineReady = Boolean(tlz.openRepos[0]?.owner);
@@ -48,5 +52,8 @@ on('change', '#archive-checklist input', event => {
 	localStorage.setItem(archiveChecklistKey, JSON.stringify(saved));
 	renderDownloadBy(row);
 });
+
+// a demo shouldn't keep playing on a tab that nobody can see
+on('hidden.bs.tab', '.archive-guide [data-bs-toggle=tab]', () => guideDemos.forEach(demo => demo.pause()));
 
 on('click', '#print-guide', () => window.print());

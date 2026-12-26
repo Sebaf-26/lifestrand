@@ -419,11 +419,11 @@ func newHandoffItem(ir ItemRow) *handoffItem {
 	return it
 }
 
-// handoffTime returns the time to show. If the time zone isn't known, then what is stored is
-// what the clock said, as if it was in UTC; the time zone of this computer has nothing to do with it.
+// handoffTime returns the time to show. If the time zone isn't known, then what the clock said
+// was stored as if it was in the time zone of this computer, so that is how to get it back.
 func handoffTime(t time.Time, offset *int) time.Time {
 	if offset == nil {
-		return t.UTC()
+		return t.Local()
 	}
 	return t
 }

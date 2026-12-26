@@ -60,13 +60,16 @@ type Client struct{}
 //	2024 -             personal_information/personal_information/personal_information.json,
 //	                   your_instagram_activity/media/posts_1.json, media/
 //
+// The last three exist in both JSON and HTML, with the same names of folders and files.
+//
 // There is a sample of these in testdata/formats, which the tests import.
 
 // contentFolders are the folders that have the lists of posts and stories.
 var contentFolders = []string{"content", "media"}
 
 // profilePaths are where the profile information is, newest first, either in the
-// root of the export or in one of the activity folders.
+// root of the export or in one of the activity folders. In HTML exports, it's the
+// same with another extension.
 var profilePaths = []string{
 	"personal_information/personal_information/personal_information.json",
 	"personal_information/personal_information.json",
@@ -76,7 +79,7 @@ var profilePaths = []string{
 const activityFolder = "your_instagram_activity"
 
 // contentFilename matches the lists of posts, and other lists that look the same.
-var contentFilename = regexp.MustCompile(`^(posts|reels|igtv_videos|archived_posts|profile_photos|other_content|stories)(_\d+)?\.json$`)
+var contentFilename = regexp.MustCompile(`^(posts|reels|igtv_videos|archived_posts|profile_photos|other_content|stories)(_\d+)?\.(json|html)$`)
 
 // Recognize returns whether the file or folder is recognized.
 func (Client) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ timeline.RecognizeParams) (timeline.Recognition, error) {
@@ -87,37 +90,32 @@ func (Client) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ timelin
 		dirEntry.FileExists(activityFolder) {
 		return timeline.Recognition{Confidence: 1.0}, nil
 	}
-	hasProfile := slices.ContainsFunc(profilePaths, dirEntry.FileExists)
+	hasProfile := slices.ContainsFunc(profilePaths, func(fpath string) bool {
+		return dirEntry.FileExists(fpath) || dirEntry.FileExists(htmlPath(fpath))
+	})
 	hasContent := slices.ContainsFunc([]string{"media", "content", "messages", activityFolder}, dirEntry.FileExists)
 	if (hasProfile && hasContent) || isFlat(dirEntry) {
 		return timeline.Recognition{Confidence: .95}, nil
 	}
 
 	if strings.HasPrefix(dirEntry.Name(), "instagram-") || dirEntry.FileExists(activityFolder) {
-		if isHTMLExport(dirEntry) {
-			return timeline.Recognition{Notice: facebook.HTMLNotice("Instagram")}, nil
-		}
 		return timeline.Recognition{Confidence: .9}, nil
 	}
 	return timeline.Recognition{}, nil
 }
 
-func isHTMLExport(d timeline.DirEntry) bool {
-	for _, folder := range []string{".", activityFolder} {
-		for _, fpath := range []string{"content/posts_1.html", "media/posts_1.html", "messages/chats.html"} {
-			if d.FileExists(path.Join(folder, fpath)) {
-				return true
-			}
-		}
-	}
-	return slices.ContainsFunc(profilePaths, func(fpath string) bool {
-		return d.FileExists(strings.TrimSuffix(fpath, ".json") + ".html")
-	})
+// htmlPath returns the path that a JSON file has in an export in HTML format.
+func htmlPath(fpath string) string {
+	return strings.TrimSuffix(fpath, ".json") + ".html"
 }
 
 // FileImport imports data from the file or folder.
 func (c *Client) FileImport(ctx context.Context, dirEntry timeline.DirEntry, params timeline.ImportParams) error {
-	imp := &importer{d: dirEntry, params: params}
+	imp := &importer{
+		d:      dirEntry,
+		params: params,
+		pages:  facebook.NewHTMLReader(dirEntry, params, facebook.InstagramZone),
+	}
 
 	var err error
 	if isFlat(dirEntry) {
@@ -140,6 +138,7 @@ type importer struct {
 	d      timeline.DirEntry
 	params timeline.ImportParams
 	owner  timeline.Entity
+	pages  *facebook.HTMLReader // for exports in HTML format
 }
 
 func (imp *importer) importFolders(ctx context.Context) error {
@@ -159,6 +158,9 @@ func (imp *importer) importFolders(ctx context.Context) error {
 					continue
 				}
 				fpath := path.Join(folder, contentFolder, entry.Name())
+				if facebook.HasJSONTwin(imp.d, fpath, imp.params) {
+					continue
+				}
 				err := facebook.ReadExportFile(ctx, imp.d, fpath, imp.params, func(data []byte) error {
 					return imp.importPosts(ctx, fpath, match[1], data)
 				})
@@ -169,12 +171,12 @@ func (imp *importer) importFolders(ctx context.Context) error {
 		}
 	}
 
-	return facebook.GetMessages(ctx, "instagram", imp.d, imp.params)
+	return facebook.GetMessages(ctx, "instagram", imp.d, imp.params, imp.pages)
 }
 
 // importPosts imports a file with a list of posts, or of a certain kind of posts.
 func (imp *importer) importPosts(ctx context.Context, fpath, kind string, data []byte) error {
-	posts, damaged, err := timeline.DecodeRecords[instaPost](data, "media", "uri")
+	posts, damaged, err := facebook.DecodeEntries(imp.pages, fpath, data, htmlPosts, "media", "uri")
 	if err != nil {
 		return err
 	}
@@ -274,10 +276,13 @@ func (imp *importer) setOwner(ctx context.Context) error {
 		for _, profilePath := range profilePaths {
 			fpath := path.Join(folder, profilePath)
 			if !imp.d.FileExists(fpath) {
+				fpath = htmlPath(fpath)
+			}
+			if !imp.d.FileExists(fpath) {
 				continue
 			}
 			return facebook.ReadExportFile(ctx, imp.d, fpath, imp.params, func(data []byte) error {
-				profiles, _, err := timeline.DecodeRecords[instaProfile](data, "string_map_data")
+				profiles, _, err := facebook.DecodeEntries(imp.pages, fpath, data, htmlProfile, "string_map_data")
 				if err != nil {
 					return err
 				}
@@ -290,6 +295,7 @@ func (imp *importer) setOwner(ctx context.Context) error {
 					return errProfileLanguage
 				}
 				imp.owner = owner
+				imp.pages.Owner = owner.Name
 				for _, picture := range profiles[0].MediaMapData {
 					imp.params.Report.MarkRead(path.Join(imp.d.Filename, picture.URI))
 				}

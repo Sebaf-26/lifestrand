@@ -20,10 +20,15 @@ package facebook
 
 import (
 	"testing"
+	"time"
 
 	"github.com/timelinize/timelinize/internal/formattest"
 )
 
 func TestFormats(t *testing.T) {
+	// pages that don't name their time zone may be read in the one of this computer
+	defer func(zone *time.Location) { time.Local = zone }(time.Local)
+	time.Local = time.UTC
+
 	formattest.Run(t, "facebook")
 }

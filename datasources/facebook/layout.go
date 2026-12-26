@@ -44,6 +44,8 @@ import (
 //	2023 - 2024  all of it in your_activity_across_facebook/
 //	2024 -       all of it in your_facebook_activity/, and more kinds of message folders
 //
+// All of them have existed in both JSON and HTML, with the same names of folders and files.
+//
 // There is a sample of these in testdata/formats, which the tests import. When supporting
 // a new layout, add a sample of it, and keep the old ones working.
 
@@ -52,20 +54,26 @@ var contentFolders = []string{"posts", "photos_and_videos"}
 
 const messagesFolder = "messages"
 
-// profileFolders are where profile_information.json is, either in the
+// profileFolders are where the profile information is, either in the
 // root of the export or in one of the activity folders.
 var profileFolders = []string{
 	"personal_information/profile_information",
 	"profile_information",
 }
 
-const profileFilename = "profile_information.json"
+// a folder has one of these, or none
+var profileFilenames = [2]string{"profile_information.json", "profile_information.html"}
+
+// unsupportedPages are in the root of exports from before 2018, which are only in HTML, and
+// not at all like the ones since.
+var unsupportedPages = []string{"html/messages.htm", "html/timeline.htm", "html/wall.html"}
 
 var (
-	postsFilename        = regexp.MustCompile(`^(your|profile)_posts(_.*)?\.json$`)
-	mediaListFilename    = regexp.MustCompile(`^(your_|other_|your_uncategorized_)(photos|videos)(_\d+)?\.json$`)
-	taggedPlacesFilename = regexp.MustCompile(`^places_you_have_been_tagged_in(_\d+)?\.json$`)
-	checkInsFilename     = regexp.MustCompile(`^check-ins(_\d+)?\.json$`)
+	postsFilename        = regexp.MustCompile(`^(your|profile)_posts(_.*)?\.(json|html)$`)
+	mediaListFilename    = regexp.MustCompile(`^(your_|other_|your_uncategorized_)(photos|videos)(_\d+)?\.(json|html)$`)
+	taggedPlacesFilename = regexp.MustCompile(`^places_you_have_been_tagged_in(_\d+)?\.(json|html)$`)
+	threadPageFilename   = regexp.MustCompile(`^message(_\d+)?\.html$`)
+	checkInsFilename     = regexp.MustCompile(`^check-ins(_\d+)?\.(json|html)$`)
 )
 
 // ActivityFolders returns the folders in the root of an export that directly contain
@@ -161,47 +169,59 @@ func decodeObject(data []byte, into any) (damaged bool, err error) {
 	return false, err
 }
 
-// IsHTMLExport returns whether this is an export that the user has requested in HTML
-// format, which is the default on both Facebook and Instagram.
-func IsHTMLExport(d timeline.DirEntry) bool {
-	for _, folder := range ActivityFolders(d, append([]string{messagesFolder}, contentFolders...)...) {
-		for _, fpath := range []string{
-			"posts/your_posts.html",
-			"posts/your_posts_1.html",
-			"posts/your_posts__check_ins__photos_and_videos_1.html",
-			"posts/album/0.html",
-			"photos_and_videos/album/0.html",
-			"messages/your_messages.html",
-			"messages/chats.html",
-		} {
-			if d.FileExists(path.Join(folder, fpath)) {
-				return true
-			}
-		}
+// DecodeEntries decodes the entries in a file of an export, which is a page if the export
+// is in HTML format, or else JSON; see timeline.DecodeRecords about the rest.
+func DecodeEntries[T any](pages *HTMLReader, fpath string, data []byte, fromHTML func(*HTMLPage) []T, recordKeys ...string) (entries []T, damaged int, err error) {
+	if !IsHTML(fpath) {
+		return timeline.DecodeRecords[T](data, recordKeys...)
 	}
-	for _, folder := range profileFolders {
-		if d.FileExists(path.Join(folder, "profile_information.html")) {
-			return true
-		}
+	page, err := pages.Page(fpath, data)
+	if err != nil {
+		return nil, 0, err
 	}
-	return false
+	return fromHTML(page), 0, nil
 }
 
-// HTMLNotice returns what to tell a user about an export in HTML format.
-func HTMLNotice(service string) string {
-	return "This " + service + " export is in HTML format, which can't be imported. If the account still exists, " +
-		"request the export again and choose JSON as the format. Keep this one until you have it; its pages open in a web browser."
+// decodeEntry is like DecodeEntries, for files that are one big entry.
+func decodeEntry[T any](pages *HTMLReader, fpath string, data []byte, fromHTML func(*HTMLPage) T) (entry T, damaged bool, err error) {
+	if !IsHTML(fpath) {
+		damaged, err = decodeObject(data, &entry)
+		return entry, damaged, err
+	}
+	page, err := pages.Page(fpath, data)
+	if err != nil {
+		return entry, false, err
+	}
+	return fromHTML(page), false, nil
+}
+
+func isDataFile(fpath string) bool {
+	return path.Ext(fpath) == ".json" || IsHTML(fpath)
+}
+
+// HasJSONTwin returns whether this is a page of which the JSON file is right next to it. That
+// happens if someone extracts an export in each format into the same folder. We should then
+// read only one of them, and JSON is more precise.
+func HasJSONTwin(d timeline.DirEntry, fpath string, params timeline.ImportParams) bool {
+	if !IsHTML(fpath) || !d.FileExists(strings.TrimSuffix(fpath, ".html")+".json") {
+		return false
+	}
+	params.Report.MarkRead(path.Join(d.Filename, fpath))
+	return true
 }
 
 // DescribeUnread returns what kind of data a file in a Facebook or Instagram export has,
 // or an empty string if it's nothing that belongs in an archive of someone's life.
 func DescribeUnread(fpath string) string {
-	if path.Base(fpath) == "no-data.txt" || path.Ext(fpath) == ".html" {
+	if path.Base(fpath) == "no-data.txt" {
 		return ""
 	}
 	folders := strings.Split(path.Dir(fpath), "/")
 	if strings.Contains(folders[0], "_activity") {
 		folders = folders[1:]
+	}
+	if IsHTML(fpath) && (len(folders) == 0 || folders[0] == ".") || len(folders) > 0 && folders[0] == "files" {
+		return "" // the front page, and what makes the pages look nice
 	}
 	if len(folders) == 0 || folders[0] == "." {
 		return "other files"

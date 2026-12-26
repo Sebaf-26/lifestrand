@@ -74,6 +74,23 @@ function removeDsGroup(dsgroupElem) {
 	}
 }
 
+// showImportError shows a message in the error modal. If a selector for another
+// modal is given, that modal is opened when the error is dismissed.
+function showImportError(title, message, nextModalSelector) {
+	const dismissElem = $('#modal-error .modal-error-dismiss');
+	if (nextModalSelector) {
+		dismissElem.dataset.bsTarget = nextModalSelector;
+		dismissElem.dataset.bsToggle = 'modal';
+	} else {
+		// the modal is reused, so clear what a previous error may have set
+		delete dismissElem.dataset.bsTarget;
+		delete dismissElem.dataset.bsToggle;
+	}
+	$('#modal-error .modal-error-title').innerText = title;
+	$('#modal-error .modal-error-message').innerText = message;
+	bootstrap.Modal.getOrCreateInstance('#modal-error').show();
+}
+
 // TODO: when loader modal is dismissed, either by keyboard or a deliberate event, cancel the request
 
 on('shown.bs.modal', '#modal-plan-loading', async event => {
@@ -83,7 +100,7 @@ on('shown.bs.modal', '#modal-plan-loading', async event => {
 	}
 
 	const plan = await app.PlanImport({
-		path: $('#modal-file-picker .file-picker').selected()[0],
+		path: selectedFiles[0],
 		skip_hidden_files: !$('.file-picker-hidden-files').checked,
 		recursive: $('#recursive').checked,
 		traverse_archives: $('#traverse-archives').checked
@@ -94,8 +111,17 @@ on('shown.bs.modal', '#modal-plan-loading', async event => {
 
 	console.log("IMPORT PLAN:", plan);
 
-	if (!plan || !plan.files) {
-		// TODO: show modal saying that nothing was found
+	if (!plan?.files?.length) {
+		const tips = [
+			"Some data is only recognized when all its files are together, so try selecting the whole folder instead of a single file. (For example, Apple Messages needs its Attachments folder next to chat.db.)"
+		];
+		if (!$('#recursive').checked) {
+			tips.push("If your data is in a subfolder, turn on \"Recursive\".");
+		}
+		if (!$('#traverse-archives').checked) {
+			tips.push("If your data is within .zip or other archive files, turn on \"Traverse archives\".");
+		}
+		showImportError("Nothing to import was found", `No supported data was recognized in ${selectedFiles[0]}\n\n${tips.join("\n\n")}`);
 		return;
 	}
 
@@ -429,12 +455,7 @@ on('click', '#start-import', async event => {
 		} catch (err) {
 			// TODO: It might be good to show the data source name and icon in the modal?
 			console.log("Data source options error:", err)
-			$('#modal-error .modal-error-dismiss').dataset.bsTarget = `#modal-import-dsopt-${dsgroup.ds.name}`;
-			$('#modal-error .modal-error-dismiss').dataset.bsToggle = 'modal';
-			$('#modal-error .modal-error-title').innerText = err.title;
-			$('#modal-error .modal-error-message').innerText = err.message;
-			const errorModal = new bootstrap.Modal('#modal-error');
-			errorModal.show();
+			showImportError(err.title, err.message, `#modal-import-dsopt-${dsgroup.ds.name}`);
 			return;
 		}
 	}

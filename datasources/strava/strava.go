@@ -20,12 +20,15 @@
 package strava
 
 import (
+	"compress/gzip"
 	"context"
 	"encoding/csv"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
+	"path"
+	"strings"
 
 	"github.com/timelinize/timelinize/datasources/googlelocation"
 	"github.com/timelinize/timelinize/datasources/gpx"
@@ -246,7 +249,14 @@ func (fi *FileImporter) FileImport(ctx context.Context, dirEntry timeline.DirEnt
 				zap.String("filename", rec[fields["Filename"]]),
 				zap.Error(err))
 		} else if err != nil {
-			return err
+			if ctx.Err() != nil {
+				return err
+			}
+			// don't let one activity prevent all the others from being imported
+			params.Log.Error("skipping activity file",
+				zap.String("filename", rec[fields["Filename"]]),
+				zap.String("activity_id", rec[fields["Activity ID"]]),
+				zap.Error(err))
 		}
 	}
 
@@ -256,13 +266,36 @@ func (fi *FileImporter) FileImport(ctx context.Context, dirEntry timeline.DirEnt
 func (FileImporter) processActivity(ctx context.Context, fsys fs.FS, filename string, owner timeline.Entity, coll *timeline.Item, opt timeline.ImportParams) error {
 	dsOpt := opt.DataSourceOptions.(*Options)
 
+	// activities that were entered manually don't have a file
+	if filename == "" {
+		return errors.New("activity does not have a file")
+	}
+
+	// activity files come in the format they were originally uploaded
+	// to Strava with, and many are compressed (issue #13)
+	uncompressedName, compressed := strings.CutSuffix(strings.ToLower(filename), ".gz")
+
 	file, err := fsys.Open(filename)
 	if err != nil {
 		return err
 	}
 	defer file.Close()
 
-	proc, err := gpx.NewProcessor(file, owner, opt, dsOpt.LocationProcessingOptions)
+	if ext := path.Ext(uncompressedName); ext != ".gpx" {
+		return fmt.Errorf("unsupported activity file format: %q", ext)
+	}
+
+	var reader io.Reader = file
+	if compressed {
+		gzipReader, err := gzip.NewReader(file)
+		if err != nil {
+			return fmt.Errorf("decompressing activity file: %w", err)
+		}
+		defer gzipReader.Close()
+		reader = gzipReader
+	}
+
+	proc, err := gpx.NewProcessor(reader, owner, opt, dsOpt.LocationProcessingOptions)
 	if err != nil {
 		return err
 	}

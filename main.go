@@ -27,6 +27,7 @@ import (
 	_ "github.com/timelinize/timelinize/datasources/applephotos"
 	_ "github.com/timelinize/timelinize/datasources/calendar"
 	_ "github.com/timelinize/timelinize/datasources/contactlist"
+	_ "github.com/timelinize/timelinize/datasources/discord"
 	_ "github.com/timelinize/timelinize/datasources/element"
 	_ "github.com/timelinize/timelinize/datasources/email"
 	_ "github.com/timelinize/timelinize/datasources/facebook"
@@ -40,9 +41,11 @@ import (
 	_ "github.com/timelinize/timelinize/datasources/googlevoice"
 	_ "github.com/timelinize/timelinize/datasources/gpx"
 	_ "github.com/timelinize/timelinize/datasources/icloud"
+	_ "github.com/timelinize/timelinize/datasources/immich"
 	_ "github.com/timelinize/timelinize/datasources/instagram"
 	_ "github.com/timelinize/timelinize/datasources/iphone"
 	_ "github.com/timelinize/timelinize/datasources/kmlgx"
+	_ "github.com/timelinize/timelinize/datasources/koito"
 	_ "github.com/timelinize/timelinize/datasources/media"
 	_ "github.com/timelinize/timelinize/datasources/nmea"
 	_ "github.com/timelinize/timelinize/datasources/personalfolder"
@@ -53,6 +56,8 @@ import (
 	_ "github.com/timelinize/timelinize/datasources/twitter"
 	_ "github.com/timelinize/timelinize/datasources/vcard"
 	_ "github.com/timelinize/timelinize/datasources/whatsapp"
+	_ "github.com/timelinize/timelinize/datasources/yamtrack"
+	_ "github.com/timelinize/timelinize/datasources/youtube"
 )
 
 // Package main is the entry point of the application.

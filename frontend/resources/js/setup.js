@@ -23,6 +23,22 @@ function advanceToPersonForm() {
 		create: true,
 		createOnBlur: true
 	});
+	renderPhoneRegions();
+}
+
+// renderPhoneRegions fills out the list of countries that phone numbers can be from.
+async function renderPhoneRegions() {
+	const phoneRegions = await app.PhoneRegions();
+	const regionNames = new Intl.DisplayNames([], { type: 'region' });
+	const options = Object.entries(phoneRegions.regions)
+		.map(([region, callingCode]) => ({ region, label: `${regionNames.of(region)} (+${callingCode})` }))
+		.sort((a, b) => a.label.localeCompare(b.label));
+
+	const selectElem = $('[name=phone-region]');
+	for (const { region, label } of options) {
+		selectElem.add(new Option(label, region));
+	}
+	selectElem.value = phoneRegions.default;
 }
 
 // TODO: Presumably, these handlers will need to be generalized if we ever want to reuse our filepicker modal
@@ -106,10 +122,14 @@ on('click', '#continue', async () => {
 				identifying: true
 			});
 		});
+		const phoneRegion = $('[name=phone-region]').value;
 		$('[name=phone]').tomselect.getValue().split(",").forEach(phone => {
+			phone = phone.trim();
+			if (!phone) return;
 			attributes.push({
 				name: "phone_number",
-				value: phone,
+				// the server uses the region prefix for numbers without a country code
+				value: phoneRegion ? `${phoneRegion}:${phone}` : phone,
 				identifying: true
 			});
 		});

@@ -157,6 +157,9 @@ const app = {
 	PauseJob(repo_id, job_id) {
 		return post("/api/pause-job", { repo_id, job_id });
 	},
+	PhoneRegions() {
+		return get("/api/phone-regions");
+	},
 	PlanImport(params) {
 		return post("/api/plan-import", params);
 	},

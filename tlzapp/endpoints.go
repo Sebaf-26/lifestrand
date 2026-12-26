@@ -155,6 +155,11 @@ func (app *App) registerCommands() {
 			Payload: jobPayload{},
 			Help:    "Pauses an active job.",
 		},
+		"phone-regions": {
+			Handler: app.server.handlePhoneRegions,
+			Method:  http.MethodGet,
+			Help:    "Returns the regions phone numbers can be from, and which one is assumed by default.",
+		},
 		"plan-import": {
 			Handler: app.server.handlePlanImport,
 			Method:  http.MethodPost,

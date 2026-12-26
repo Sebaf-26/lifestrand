@@ -239,6 +239,10 @@ func (s *server) handleBuildInfo(w http.ResponseWriter, _ *http.Request) error {
 	return jsonResponse(w, s.app.BuildInfo(), nil)
 }
 
+func (s *server) handlePhoneRegions(w http.ResponseWriter, r *http.Request) error {
+	return jsonResponse(w, s.app.PhoneRegions(r.Context()), nil)
+}
+
 func (s *server) handleGetDataSources(w http.ResponseWriter, r *http.Request) error {
 	allDS, err := s.app.DataSources(r.Context(), "")
 	return jsonResponse(w, allDS, err)

@@ -1,9 +1,14 @@
 name: Latest builds
 
-on: push
+# Run by hand from the Actions tab. It builds the app for each platform and
+# keeps the results as downloads on the run's page. It never publishes a release.
+on: workflow_dispatch
+
+permissions:
+  contents: read
 
 jobs:
-  publish:
+  build:
     env:
       APP_NAME: timelinize
     strategy:
@@ -17,7 +22,7 @@ jobs:
       - name: Install Go
         uses: actions/setup-go@v6
         with:
-          go-version: stable
+          go-version: '1.26' # 1.27 can't compile the grpc version in go.mod
 
       # TODO: The Windows Server 2022 runner apparently comes with msys2 installed
       # but I haven't looked into using it. We'd have to install the packages using
@@ -125,13 +130,3 @@ jobs:
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: ${{ env.ARTIFACT_NAME }}
-
-      # only do releases on tags; if another runner already made the release, we only upload the
-      # artifact from this platform to it
-      - name: Publish release (tags only)
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          gh release create --generate-notes --target ${{ github.sha }} "${{ github.ref_name }}" "${{ env.ARTIFACT_NAME }}" \
-          || gh release upload "${{ github.ref_name }}" "${{ env.ARTIFACT_NAME }}"
-        env:
-          GH_TOKEN: ${{ github.token }}

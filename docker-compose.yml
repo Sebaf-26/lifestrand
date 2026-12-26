@@ -1,0 +1,39 @@
+# Stack per Portainer. L'immagine si costruisce sul server: la prima volta ci vogliono diversi minuti.
+#
+# Variabile da impostare in Portainer: TIMELINIZE_INDIRIZZO, per esempio http://IP-DEL-SERVER:12002
+#
+# Timelinize non ha una password: chi raggiunge la porta vede tutto.
+# Va tenuto nella rete di casa, non dietro un indirizzo pubblico.
+services:
+  timelinize:
+    build:
+      context: .
+    image: timelinize:local
+    container_name: timelinize
+    restart: unless-stopped
+    user: "0:0"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${TIMELINIZE_MEMORIA:-2g}
+    environment:
+      TZ: Europe/Rome
+      HOME: /app
+      # L'indirizzo con cui si apre la pagina: se non coincide, il server rifiuta le richieste.
+      TLZ_ORIGIN: ${TIMELINIZE_INDIRIZZO:?Scrivi in Portainer con quale indirizzo apri la pagina, per esempio http://IP-DEL-SERVER:12002}
+    ports:
+      - "${TIMELINIZE_PORTA:-12002}:12002"
+    volumes:
+      - ${TIMELINIZE_DATI:-/percorso/timelinize}/archivio:/repo
+      - ${TIMELINIZE_DATI:-/percorso/timelinize}/config:/app/.config/timelinize
+      - ${TIMELINIZE_DATI:-/percorso/timelinize}/cache:/app/.cache
+      - ${TIMELINIZE_DATI:-/percorso/timelinize}/local:/app/.local
+      # Da qui si importa. Tutto in sola lettura: gli originali non vengono mai toccati.
+      - ${TIMELINIZE_DATI:-/percorso/timelinize}/da-importare:/imports/da-importare:ro
+      - ${IMMICH_UPLOAD:-/percorso/immich/upload}:/imports/immich:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:12002/"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s

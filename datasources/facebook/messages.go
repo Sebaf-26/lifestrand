@@ -19,9 +19,11 @@
 package facebook
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"path"
 	"strings"
@@ -202,5 +204,62 @@ func GetMessages(dsName string, dirEntry timeline.DirEntry, params timeline.Impo
 		}
 	}
 
+	// photos, videos, etc. that were sent in messages (done separately since they may not be in the same archive as the messages)
+	for _, mediaSubfolder := range []string{
+		"inbox",
+		"archived_threads",
+		"stickers_used",
+	} {
+		err := processMessageMedia(dirEntry, params, path.Join(messagesInboxPrefix, mediaSubfolder))
+		if err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("walking message media: %w", err)
+		}
+	}
+
 	return nil
+}
+
+// processMessageMedia fills in the data of items that messages refer to. The rest of what
+// is known about them, including who sent them, comes from the messages (see fillItem).
+func processMessageMedia(dirEntry timeline.DirEntry, params timeline.ImportParams, folder string) error {
+	return fs.WalkDir(dirEntry.FS, folder, func(fpath string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if err := params.Continue(); err != nil {
+			return err
+		}
+		if d.IsDir() || strings.HasPrefix(d.Name(), ".") {
+			return nil
+		}
+		switch strings.ToLower(path.Ext(d.Name())) {
+		case ".json", ".html": // the messages themselves
+			return nil
+		}
+
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+
+		it := &timeline.Item{
+			Classification:       timeline.ClassMessage,
+			IntermediateLocation: fpath,
+			Content: timeline.ItemData{
+				Filename: d.Name(),
+				Size:     uint64(info.Size()), //nolint:gosec // file sizes are not negative
+				Data: func(_ context.Context) (io.ReadCloser, error) {
+					return dirEntry.FS.Open(fpath)
+				},
+			},
+		}
+		it.Retrieval.SetKey(retrievalKey(dirEntry, fpath))
+		it.Retrieval.FieldUpdatePolicies = map[string]timeline.FieldUpdatePolicy{
+			"data": timeline.UpdatePolicyPreferIncoming,
+		}
+
+		params.Pipeline <- &timeline.Graph{Item: it}
+
+		return nil
+	})
 }

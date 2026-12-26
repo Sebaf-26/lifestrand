@@ -24,6 +24,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"go.uber.org/zap"
 	"math"
 	"os"
 	"path/filepath"
@@ -65,6 +66,9 @@ type ItemSearchParams struct {
 	// TODO: a way to get items with EntityID, but also any relation FromEntityID or ToEntityID...
 	ToAttributeID []int64 `json:"to_attribute_id,omitempty"`
 	ToEntityID    []int64 `json:"to_entity_id,omitempty"`
+	// Only items that are in one of these collections (an in_collection relationship
+	// from the item to the collection item), e.g. the messages of a group chat thread.
+	InCollection []int64 `json:"in_collection,omitempty"`
 
 	// filter by relationship to other items
 	// TODO: We can probably wrap ToAttributeID, ToEntityID, and maybe Astructured into this?
@@ -371,15 +375,20 @@ func (tl *Timeline) Search(ctx context.Context, params ItemSearchParams) (Search
 // TODO: favorites? or maybe a more flexible albums/lists feature? what to call it... "scrapbooks" or "curations"?
 
 func (tl *Timeline) convertNamesToIDs(params *ItemSearchParams) {
-	tl.cachesMu.RLock()
 	for _, className := range params.Classification {
 		if className == "" {
 			params.classificationIDs = append(params.classificationIDs, 0)
-		} else {
-			params.classificationIDs = append(params.classificationIDs, tl.classifications[className])
+			continue
 		}
+		// look the name up (and cache it) rather than reading the cache directly: on a freshly
+		// opened repo the cache is empty until an import touches a class, which made every
+		// classification filter silently match nothing
+		id, err := tl.classificationNameToID(className)
+		if err != nil {
+			Log.Warn("unknown classification in search", zap.String("classification", className), zap.Error(err))
+		}
+		params.classificationIDs = append(params.classificationIDs, id)
 	}
-	tl.cachesMu.RUnlock()
 }
 
 func (tl *Timeline) prepareSearchQuery(ctx context.Context, params ItemSearchParams) (string, []any, error) {
@@ -616,6 +625,13 @@ func (tl *Timeline) prepareSearchQuery(ctx context.Context, params ItemSearchPar
 		and(func() {
 			orArgs("EXISTS (SELECT 1 FROM relationships AS r WHERE r.from_item_id = items.id AND ("+
 				strings.Join(toClauses, " OR ")+"))", toArgs...)
+		})
+	}
+	if len(params.InCollection) > 0 {
+		and(func() {
+			for _, v := range params.InCollection {
+				or("items.id IN (SELECT ic.from_item_id FROM relationships ic JOIN relations rl ON rl.id = ic.relation_id WHERE rl.label = 'in_collection' AND ic.to_item_id=?)", v)
+			}
 		})
 	}
 

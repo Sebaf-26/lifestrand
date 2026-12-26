@@ -72,6 +72,30 @@ type Options struct {
 	googlelocation.LocationProcessingOptions
 }
 
+// isFeatureCollection reports whether r starts like a GeoJSON feature collection.
+// It only reads the beginning, since these files can be huge.
+func isFeatureCollection(r io.Reader) bool {
+	dec := json.NewDecoder(io.LimitReader(r, 4096))
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return false
+	}
+	for dec.More() {
+		key, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if key == "type" {
+			val, err := dec.Token()
+			return err == nil && val == "FeatureCollection"
+		}
+		var skip json.RawMessage
+		if err := dec.Decode(&skip); err != nil {
+			return false
+		}
+	}
+	return false
+}
+
 // FileImporter implements the timeline.FileImporter interface.
 type FileImporter struct{}
 
@@ -100,10 +124,7 @@ func (FileImporter) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ t
 		return rec, err
 	}
 	defer file.Close()
-	var header struct {
-		Type string `json:"type"`
-	}
-	if err := json.NewDecoder(io.LimitReader(file, 4096)).Decode(&header); err == nil && header.Type == "FeatureCollection" {
+	if isFeatureCollection(file) {
 		rec.Confidence = 1
 	}
 

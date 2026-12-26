@@ -71,6 +71,9 @@ type Config struct {
 	// Default: true
 	ResumeJobs *bool `json:"resume_jobs,omitempty"`
 
+	// Immich as the canonical store for image/video data files (fork).
+	Immich *timeline.ImmichOptions `json:"immich,omitempty"`
+
 	log *zap.Logger
 }
 

@@ -1,0 +1,3057 @@
+{
+  "sources": {
+    "instagram": {
+      "export": "ig",
+      "owner": "Nikolay Petrov",
+      "username": "nik.b.petrov"
+    },
+    "facebook": {
+      "export": "fb/data",
+      "owner": "Nikolay Petrov",
+      "username": "nikbpetrov"
+    }
+  },
+  "cases": [
+    {
+      "id": "ig-story-quoted-from-dm",
+      "source": "instagram",
+      "entity": "story",
+      "subtype": "own story that a DM links to (offline match by media-ID timestamp)",
+      "why": "A DM sharing your own story must point at the imported story item (quotes edge), not create a dead bookmark.",
+      "select": {
+        "stories": [
+          "18101454757367375.jpg"
+        ],
+        "messages": [
+          {
+            "thread": "inbox/alekskrsteva_1215475343187086",
+            "ts": [
+              1702398832151
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1702398832151,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text": null,
+            "owner": "Nikolay Petrov",
+            "edges_out": [
+              {
+                "label": "quotes",
+                "to_item": {
+                  "classification": "media",
+                  "data_file_contains": "18101454757367375"
+                }
+              },
+              {
+                "label": "sent",
+                "to_entity": "Алекс Кръстева"
+              }
+            ]
+          },
+          {
+            "where": {
+              "classification": "media",
+              "data_file_contains": "18101454757367375"
+            },
+            "count": 1,
+            "_note": "exactly one story item even though the stories loop and the DM both emit it"
+          },
+          {
+            "where": {
+              "classification": "bookmark",
+              "data_text_contains": "/stories/nik.b.petrov/"
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-story-quoted-with-text",
+      "source": "instagram",
+      "entity": "story",
+      "subtype": "own story link accompanied by typed text (reply to your story)",
+      "select": {
+        "stories": [
+          "17901439082516904.mp4"
+        ],
+        "messages": [
+          {
+            "thread": "inbox/aleksandrinanedyalkova_1077456406125679",
+            "ts": [
+              1643502630417
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1643502630417,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text": "Завиждам благородно",
+            "owner": "Aleksandrina Nedyalkova",
+            "edges_out": [
+              {
+                "label": "quotes",
+                "to_item": {
+                  "data_file_contains": "17901439082516904"
+                }
+              }
+            ]
+          },
+          {
+            "where": {
+              "classification": "media",
+              "data_file_contains": "17901439082516904"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-text-cyrillic",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "plain text, double-encoded UTF-8 (mojibake in the raw JSON)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/stanislavrangelov_1329792411755940",
+            "ts": [
+              1706981749826
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1706981749826
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text": "Баш, баш",
+            "owner": "Станислав Рангелов",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Nikolay Petrov"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-text-with-reaction",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "text with reactions[] array",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/evgenianikolova_1117740222948253",
+            "ts": [
+              1697231416658
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1697231416658
+            },
+            "count": 1,
+            "data_text_contains": "Истинският воин",
+            "edges_in": [
+              {
+                "label": "reacted",
+                "from_entity": "Evgenia Nikolova",
+                "value": "❤️"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-pseudo-reaction",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "reaction written as a standalone 'Reacted X to your message' message — dropped, reaction kept on the target",
+      "why": "Instagram stores the counterpart's reaction to your message twice: reactions[] on your message and a prose pseudo-message from them. Currently imported as a real message (1,031 in the full export).",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/stanislavrangelov_1329792411755940",
+            "ts": [
+              1706981744029,
+              1706979479352
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1706981744029
+            },
+            "count": 0
+          },
+          {
+            "where": {
+              "ts": 1706979479352,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text": null,
+            "owner": "Nikolay Petrov",
+            "edges_in": [
+              {
+                "label": "reacted",
+                "from_entity": "Станислав Рангелов",
+                "value": "😂"
+              }
+            ],
+            "edges_out": [
+              {
+                "label": "attachment",
+                "to_item": {
+                  "classification": "bookmark",
+                  "data_text": "https://instagram.com/reel/C1LHowONl_N"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-pseudo-like",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "'Liked a message' pseudo-message (heart reaction)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/evgenianikolova_1117740222948253",
+            "ts": [
+              1761504616244
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1761504616244
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-photos-multi",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "6 photos in one message, no text, own reaction on it",
+      "why": "Attachment-only message: first photo becomes the root message, the other 5 are attached; the file must be read from the archive.",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/evgenianikolova_1117740222948253",
+            "ts": [
+              1761504629935
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "classification": "message",
+              "data_file": "3707564116045928.jpg"
+            },
+            "count": 1,
+            "data_type_prefix": "image/",
+            "edges_out_count": {
+              "attachment": 5
+            },
+            "edges_in": [
+              {
+                "label": "reacted",
+                "from_entity": "Nikolay Petrov"
+              }
+            ],
+            "_note": "attachment timestamps are the media creation_timestamp (second precision), not the message timestamp_ms"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-photo-single",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "single photo attachment",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/rhys_613578166303284",
+            "ts": [
+              1632440313732
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "classification": "message",
+              "data_file": "287762526189714.jpg"
+            },
+            "count": 1,
+            "data_type_prefix": "image/",
+            "owner": "Rhys"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-video",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "video attachment",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/orestiszavlis_475634757168061",
+            "ts": [
+              1763845716390
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "classification": "message",
+              "data_file": "1845507906101711.mp4"
+            },
+            "count": 1,
+            "data_type_prefix": "video/"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-audio",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "voice messages (.aac and audio-in-.mp4)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/yoannapetrova_1071712600890493",
+            "ts": [
+              1713000119466,
+              1696025109297
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "classification": "message",
+              "data_file": ".aac"
+            },
+            "count": 1,
+            "data_type_prefix": "audio/"
+          },
+          {
+            "where": {
+              "classification": "message",
+              "data_file": "868967024615674.mp4"
+            },
+            "count": 1,
+            "data_type_prefix": "audio/"
+          }
+        ]
+      },
+      "why": "Voice notes are audio-only MP4 containers; byte sniffing says video/mp4, the fork probes the streams and types them audio/mp4 (no video thumbnail attempts, not sent to Immich)."
+    },
+    {
+      "id": "ig-msg-share-reel",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "shared reel with 'You sent an attachment.' placeholder",
+      "why": "Placeholder dropped; bookmark keyed by canonical URL carries Kind/Author/Caption; message is an empty root owned by the sender.",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/evgenianikolova_1117740222948253",
+            "ts": [
+              1762261391810
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1762261391810,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text": null,
+            "owner": "Nikolay Petrov",
+            "edges_out": [
+              {
+                "label": "attachment",
+                "to_item": {
+                  "classification": "bookmark",
+                  "data_text_contains": "instagram.com/reel/"
+                }
+              }
+            ],
+            "edges_in": [
+              {
+                "label": "reacted",
+                "from_entity": "Evgenia Nikolova",
+                "value": "😂"
+              }
+            ]
+          },
+          {
+            "where": {
+              "ts": 1762261391810,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "reel",
+              "Author": "daily.dance.memes"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-share-post",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "shared /p/ post (photo or carousel)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/evgenianikolova_1117740222948253",
+            "ts": [
+              1700661978739
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1700661978739,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "data_text_contains": "instagram.com/p/",
+            "metadata": {
+              "Kind": "post",
+              "Author": "pickuplines"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-share-others-story",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "link to someone else's story (expired by design) with typed text",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/evgenianikolova_1117740222948253",
+            "ts": [
+              1740333431661
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1740333431661,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text_contains": "излъгах",
+            "edges_out": [
+              {
+                "label": "attachment",
+                "to_item": {
+                  "classification": "bookmark"
+                }
+              }
+            ]
+          },
+          {
+            "where": {
+              "ts": 1740333431661,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "story",
+              "Status": "expired"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-share-profile-link",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "link to a profile (typed URL that Instagram also lifted into share)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/evgenianikolova_1117740222948253",
+            "ts": [
+              1761503853276
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1761503853276,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "profile"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-share-giphy",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "GIF sent via Giphy (arrives as a share link, not a gifs[] attachment)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/loragerova_1301783014542901",
+            "ts": [
+              1766859926602
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1766859926602,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "data_text_contains": "giphy.com",
+            "metadata": {
+              "Kind": "external"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-share-external",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "external links (ChatGPT share, YouTube) with the URL also typed as text",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/orestiszavlis_475634757168061",
+            "ts": [
+              1754588092026
+            ]
+          },
+          {
+            "thread": "inbox/marina_455013059223478",
+            "ts": [
+              1721038415049
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1754588092026,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text_contains": "chatgpt.com/share"
+          },
+          {
+            "where": {
+              "ts": 1754588092026,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "external"
+            }
+          },
+          {
+            "where": {
+              "ts": 1721038415049,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "data_text_contains": "youtube.com"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-share-facebook-video",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "Facebook video link inside an Instagram DM",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/bojidar_1161772181878693",
+            "ts": [
+              1739387873465
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1739387873465,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "video"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-call",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "video call record (call_duration): Instagram wording 'Video chat ended'",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/cosminalexandruhuzum_525755352146013",
+            "ts": [
+              1627472689390
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1627472689390
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text": "Video chat ended",
+            "metadata": {
+              "Kind": "call"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-dropped-pin",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "shared location ('Dropped pin' + Google Maps link)",
+      "known_issue": "no location item/coordinates extracted; becomes text + external bookmark",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/cosminalexandruhuzum_525755352146013",
+            "ts": [
+              1611404213888
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1611404213888,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text_contains": "Dropped pin"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-typed-link-autoreply",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "business auto-reply text containing a URL, no share object",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/novosalsadanceclassesinsofia_1345618983498203",
+            "ts": [
+              1712503495483
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1712503495483
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text_contains": "auto-reply"
+          }
+        ]
+      }
+    },
+    {
+      "id": "ig-msg-message-requests",
+      "source": "instagram",
+      "entity": "message",
+      "subtype": "thread in message_requests/ (not inbox) sharing your own story",
+      "why": "message_requests was not walked upstream; it also exercises own-story matching from the counterpart's side.",
+      "select": {
+        "stories": [
+          "18180676723160886.jpg"
+        ],
+        "messages": [
+          {
+            "thread": "message_requests/thecrystalcove_340983004567731",
+            "ts": [
+              1644832099667
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1644832099667,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text": "Wow that looks amazing!!",
+            "owner": "The Crystal Cove",
+            "edges_out": [
+              {
+                "label": "quotes",
+                "to_item": {
+                  "data_file_contains": "18180676723160886"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-text-with-reaction",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "text with own reaction, inbox thread",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/deyanakostova_1686851964727206",
+            "ts": [
+              1613983425053,
+              1599720359752
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1613983425053
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text_contains": "Нямам думи",
+            "owner": "Deyana Kostova",
+            "edges_in": [
+              {
+                "label": "reacted",
+                "from_entity": "Nikolay Petrov"
+              }
+            ],
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Nikolay Petrov"
+              }
+            ]
+          },
+          {
+            "where": {
+              "ts": 1599720359752
+            },
+            "count": 1,
+            "classification": "message"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-sticker",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "sticker (file under messages/stickers_used/)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/deyanakostova_1686851964727206",
+            "ts": [
+              1599704228490
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1599704228490
+            },
+            "count": 1,
+            "classification": "message",
+            "data_file": "369239263222822.png",
+            "data_type_prefix": "image/"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-photo",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "photo attachment (png)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/deyanakostova_1686851964727206",
+            "ts": [
+              1526135403472
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "classification": "message",
+              "data_file": "1221995744603279.png"
+            },
+            "count": 1,
+            "data_type_prefix": "image/",
+            "owner": "Deyana Kostova"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-ip-key",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "message carrying an 'ip' field but no content: nothing to import (ip is kept as metadata on messages that have content, see fb-msg-ip-metadata)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/deyanakostova_1686851964727206",
+            "ts": [
+              1523723522488
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1523723522488
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-e2ee-thread",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "thread migrated to end-to-end encryption (messages/e2ee_cutover/)",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1721836994133,
+              1721658382244
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1721836994133
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text": "2030 ще дойдат"
+          },
+          {
+            "where": {
+              "ts": 1721658382244
+            },
+            "count": 1,
+            "edges_in": [
+              {
+                "label": "reacted",
+                "from_entity": "Nikolay Petrov",
+                "value": "👍"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-call",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "call record ('You called Lora.' + call_duration): Kind call, Direction, Duration, Timespan",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1721815505435
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1721815505435
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text": "You called Lora.",
+            "metadata": {
+              "Kind": "call",
+              "Direction": "outgoing",
+              "Missed": "false"
+            },
+            "metadata_has": [
+              "Duration"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-missed-call",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "missed call (missed: true)",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/ivelinastoanova_1096863243674856",
+            "ts": [
+              1556393055082
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1556393055082
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text_contains": "missed a call",
+            "metadata": {
+              "Kind": "call",
+              "Missed": "true",
+              "Direction": "incoming"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-share-external-with-text",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "typed text + external link share (bookmark metadata_only)",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1721806478106,
+              1721792640526
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1721806478106,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text_contains": "That should work",
+            "edges_out": [
+              {
+                "label": "attachment",
+                "to_item": {
+                  "classification": "bookmark",
+                  "data_text": "https://api.nikolaybpetrov.com/homebills"
+                }
+              }
+            ]
+          },
+          {
+            "where": {
+              "ts": 1721792640526,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "external"
+            },
+            "metadata_has": [
+              "Caption"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-video",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "video attachment in e2ee thread",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1721658496613
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "classification": "message",
+              "data_file": "2025896401141634.mp4"
+            },
+            "count": 1,
+            "data_type_prefix": "video/"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-photo-e2ee",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "photo attachment in e2ee thread",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1721645576499
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "classification": "message",
+              "data_file": "1002281671275035.jpg"
+            },
+            "count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-audio",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "voice message (audio in .mp4 container)",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1721645291716
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "classification": "message",
+              "data_file": "1015598347016517.mp4"
+            },
+            "count": 1,
+            "data_type_prefix": "audio/"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-location-share",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "'Lora sent a location.' with a Bing maps link: Kind location, no bookmark",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1721379577626
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1721379577626,
+              "classification": "bookmark"
+            },
+            "count": 0
+          },
+          {
+            "where": {
+              "ts": 1721379577626,
+              "classification": "message"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "location"
+            },
+            "edges_out_count": {
+              "attachment": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-gif",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "gifs[] attachment",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1721221721184
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1721221721184
+            },
+            "count": 1,
+            "classification": "message",
+            "data_file": "1651376062371150.gif",
+            "data_type_prefix": "image/"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-share-instagram-reel",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "Instagram reel link inside Messenger",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1718450521955
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1718450521955,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "reel"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-file",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "files[] attachment (pdf) — a document item at the file's creation_timestamp, sent like a message",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1718350113416
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "data_file": "2714407565384403.pdf"
+            },
+            "count": 1,
+            "classification": "document",
+            "data_type_prefix": "application/pdf",
+            "owner": "Nikolay Petrov",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Lora Gerova"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-unsent",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "unsent message (is_unsent, no content)",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/loragerova_8014936955182913",
+            "ts": [
+              1715887970157
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1715887970157
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-pseudo-reaction",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "'Reacted X to your message' also exists in Messenger (rare: 28)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/fiestavibes_5503160726366504",
+            "ts": [
+              1658750964869
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1658750964869
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-share-fb-reel",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "Facebook reel share in an archived thread",
+      "select": {
+        "messages": [
+          {
+            "thread": "archived_threads/mentalistite_5916130388441901",
+            "ts": [
+              1690621498182
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1690621498182,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "video"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-share-group-post-and-event",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "Facebook group post and event links (metadata only, never fetched); group thread in message_requests",
+      "select": {
+        "messages": [
+          {
+            "thread": "message_requests/golemiatcat_2129992207062014",
+            "ts": [
+              1685368077080,
+              1739975833445
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1685368077080,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "group_post",
+              "Status": "metadata_only"
+            }
+          },
+          {
+            "where": {
+              "ts": 1739975833445,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "event"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-share-youtube",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "YouTube link with caption",
+      "select": {
+        "messages": [
+          {
+            "thread": "message_requests/golemiatcat_2129992207062014",
+            "ts": [
+              1728220466345
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1728220466345,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "data_text_contains": "youtube.com/watch"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-share-fb-photo-php",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "old-style facebook.com/photo.php?fbid= link (query string must survive canonicalization)",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/victorivanov_987716987939243",
+            "ts": [
+              1484414711077
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1484414711077,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "data_text_contains": "fbid=",
+            "metadata": {
+              "Kind": "photo"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-share-fbcdn-image",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "raw fbcdn image URL pasted as text (legacy image sharing)",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/marinaaneva_887455161333561",
+            "ts": [
+              1485564041643
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1485564041643,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "data_text_contains": "fbcdn.net"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-taken-down",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "message with is_taken_down (moderated content)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/bachataloverssofiachat_6338047269546821",
+            "ts": [
+              1744301885517
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1744301885517
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-filtered-thread",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "group event text in filtered_threads/ ('A contact left the group.')",
+      "select": {
+        "messages": [
+          {
+            "thread": "filtered_threads/adamstephenanthonyand243others_5374413252673113",
+            "ts": [
+              1691935077012
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1691935077012
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text": "A contact left the group."
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-archived-thread",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "plain English text in archived_threads/ (marketplace)",
+      "select": {
+        "messages": [
+          {
+            "thread": "archived_threads/arjay2beds2bathsroomonly_7650016228410023",
+            "ts": [
+              1718031329440
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1718031329440
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text": "Hi, is this available?"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-deleted-user-1to1",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "1:1 thread whose counterpart deleted their account (sender/participant 'Facebook user', dir facebookuser_<id>)",
+      "why": "identity by name would merge every deleted person into one entity; the thread id is the only stable handle",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/facebookuser_2081727591893798",
+            "all": true
+          },
+          {
+            "thread": "inbox/facebookuser_4461216637290711",
+            "all": true
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1371145417008
+            },
+            "count": 1,
+            "owner": "2081727591893798",
+            "data_text_contains": "liga",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Nikolay Petrov"
+              }
+            ]
+          },
+          {
+            "where": {
+              "ts": 1374605646825
+            },
+            "count": 1,
+            "owner": "Nikolay Petrov",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "2081727591893798"
+              }
+            ],
+            "edges_out_count": {
+              "sent": 1
+            }
+          },
+          {
+            "where": {
+              "ts": 1634887099853
+            },
+            "count": 1,
+            "owner": "4461216637290711"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-deleted-user-in-group",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "marketplace thread with a deleted counterpart; only content is a system line from 'A contact'",
+      "why": "anonymous sender in a titled thread: entity per thread id, thread title kept",
+      "select": {
+        "messages": [
+          {
+            "thread": "archived_threads/hssain2beds2bathsroomonly_26569962889261237",
+            "all": true
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1718108729073
+            },
+            "count": 1,
+            "owner": "26569962889261237",
+            "metadata": {
+              "Thread title": "Hssain · 2 beds 2 baths Room only"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-unnamed-participant",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "participant with an empty name, thread dir is only the numeric id, title empty",
+      "why": "older anonymisation: no name at all; must not create an entity named ''",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/1085463558199386",
+            "ts": [
+              1471548002204,
+              1471426943343
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1471548002204
+            },
+            "count": 1,
+            "owner": "1085463558199386",
+            "data_text_contains": "Greenwich",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Nikolay Petrov"
+              }
+            ]
+          },
+          {
+            "where": {
+              "ts": 1471426943343
+            },
+            "count": 1,
+            "owner": "Nikolay Petrov",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "1085463558199386"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-self-thread",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "thread with yourself (single participant)",
+      "why": "owner is the only participant: no sent edges, no counterpart entity",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/nikolaypetrov_904946866251057",
+            "ts": [
+              1734433226899
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1734433226899
+            },
+            "count": 1,
+            "owner": "Nikolay Petrov",
+            "edges_out_count": {
+              "sent": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-marketplace-title",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "1:1 marketplace conversation: title is '<Name> · <listing>' not the person's name",
+      "why": "the title carries the listing; the entity must still be the person",
+      "select": {
+        "messages": [
+          {
+            "thread": "archived_threads/arjay2beds2bathsroomonly_7650016228410023",
+            "all": true
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1718031329440
+            },
+            "count": 1,
+            "owner": "Arjay Dulay",
+            "data_text": "Hi, is this available?",
+            "metadata": {
+              "Thread title": "Arjay · 2 beds 2 baths Room only"
+            },
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Nikolay Petrov"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-group-left",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "group you left: participants list is only you, senders are not in it — still a group (collection), flagged partial",
+      "why": "senders outside the participant list still need entities; the thread is flagged partial",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/bachataloverssofiachat_6338047269546821",
+            "ts": [
+              1758384351663,
+              1758555544273
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1758384351663
+            },
+            "count": 1,
+            "owner": "Kristina Mi",
+            "metadata": {
+              "Thread title": "Bachata Lovers Sofia Chat",
+              "Thread participants": "partial"
+            },
+            "edges_out": [
+              {
+                "label": "in_collection",
+                "to_item": {
+                  "classification": "collection",
+                  "data_text": "Bachata Lovers Sofia Chat"
+                }
+              }
+            ],
+            "edges_out_count": {
+              "sent": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-deleted-reactor",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "reaction from a deleted account",
+      "why": "reaction actors are anonymised too; the edge must come from the thread's anonymous entity",
+      "select": {
+        "messages": [
+          {
+            "thread": "message_requests/golemiatcat_2129992207062014",
+            "ts": [
+              1761734155879
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1761734155879
+            },
+            "count": 1,
+            "owner": "Lyubomira Dimitrova",
+            "metadata": {
+              "Message request": "true"
+            },
+            "edges_in": [
+              {
+                "label": "reacted",
+                "from_entity": "2129992207062014"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-call-incoming",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "call: 'X called you.' with duration",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/btabov_8344687108943625",
+            "ts": [
+              1730378491874
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1730378491874
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "call",
+              "Direction": "incoming",
+              "Duration": "384",
+              "Missed": "false"
+            },
+            "timespan": 1730378875874
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-call-missed-text-only",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "call: 'X missed your call.' with duration 0 and no missed flag",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/angelfilipovski_5681547291885293",
+            "ts": [
+              1629904649951,
+              1629906333080
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1629904649951
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "call",
+              "Direction": "outgoing",
+              "Missed": "true"
+            }
+          },
+          {
+            "where": {
+              "ts": 1629906333080
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "call",
+              "Direction": "outgoing",
+              "Duration": "18"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-call-group-ended",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "call: 'The video call ended.' in a group (duration, no direction)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/philipstefanov_1346340945382072",
+            "ts": [
+              1481046631493
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1481046631493
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "call",
+              "Direction": "group",
+              "Video": "true",
+              "Duration": "606"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-call-missed-video",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "call: 'You missed a video call with X.'",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/ellytemelakieva_5030036020385661",
+            "ts": [
+              1653236016921
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1653236016921
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "call",
+              "Missed": "true",
+              "Video": "true",
+              "Direction": "incoming"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-call-joined",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "call event: 'You joined the call.' (no duration) — system",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/martoandb_8963260633730302",
+            "ts": [
+              1731944016489
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1731944016489
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "system",
+              "Event": "call_joined"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-group-event-added",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "group event: 'A contact added X and 3 others to the group.'",
+      "select": {
+        "messages": [
+          {
+            "thread": "filtered_threads/carlosmacauleyadamand25others_6016494128430852",
+            "ts": [
+              1681309163294,
+              1678139166085
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1681309163294
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "system",
+              "Event": "member_added",
+              "Subject": "Alhaji M Juli Badawa and 3 others"
+            }
+          },
+          {
+            "where": {
+              "ts": 1678139166085
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "system",
+              "Event": "created"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-group-event-left",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "group event: 'You left the group.'",
+      "select": {
+        "messages": [
+          {
+            "thread": "archived_threads/petrovelicaandnikolai_1374302319496217",
+            "ts": [
+              1388529562042
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1388529562042
+            },
+            "count": 1,
+            "owner": "Nikolay Petrov",
+            "metadata": {
+              "Kind": "system",
+              "Event": "member_left"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-group-event-removed",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "group event: 'X removed you from the group.'",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/marsmaleassociationforresponsiblesalseros_4523148781082445",
+            "ts": [
+              1629775908864
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1629775908864
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "system",
+              "Event": "member_removed",
+              "Subject": "you"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-group-event-photo",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "group event: 'X changed the group photo.'",
+      "select": {
+        "messages": [
+          {
+            "thread": "archived_threads/trell2beds2bathsroomonly_7479479792160399",
+            "ts": [
+              1718128186148
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1718128186148
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "system",
+              "Event": "photo_changed"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-thread-event-nickname-dropped",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "thread event: nickname set — dropped",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/kizomba2023_5694350780693835",
+            "ts": [
+              1679163475164
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1679163475164
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-thread-event-theme-dropped",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "thread event: theme changed — dropped",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/vladibirthday_6377458005684511",
+            "ts": [
+              1692699476261
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1692699476261
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-thread-event-connected-dropped",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "system: 'You are now connected on Messenger' — dropped (thread with an unnamed participant)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/1157564424322632",
+            "ts": [
+              1476957828320
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1476957828320
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-thread-event-wave-dropped",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "'You waved at a contact!' — dropped",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/1541247412620996",
+            "ts": [
+              1510500753578
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1510500753578
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-location-coords",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "'You sent a location.' with lat,lon in the Bing link → coordinates on the message",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/marleneforsterling_3431471163598602",
+            "ts": [
+              1621173776437
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1621173776437,
+              "has_location": true
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "location"
+            },
+            "edges_out_count": {
+              "attachment": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-location-address",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "'X sent a location.' with an address (share_text) → Address metadata",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/aleksanderpetrov_4791607894193038",
+            "ts": [
+              1660296160444
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1660296160444,
+              "has_location": false
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "location"
+            },
+            "metadata_has": [
+              "Address"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-unsent-with-content",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "is_unsent with content ('This poll is no longer available.') — dropped",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/bachataloverssofiachat_6338047269546821",
+            "ts": [
+              1714857435140
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1714857435140
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-bare-url",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "message that is exactly one URL: text kept and a bookmark attached",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/kalinkrastev_10225679772972576",
+            "ts": [
+              1670147040403
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1670147040403,
+              "classification": "message"
+            },
+            "count": 1,
+            "data_text_contains": "youtube.com",
+            "edges_out": [
+              {
+                "label": "attachment",
+                "to_item": {
+                  "classification": "bookmark",
+                  "data_text_contains": "youtube.com"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-share-text-only",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "share with share_text and no link ('sent a live location.') — location kind, address from share_text",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/vladimirdimitrov_10228120463780071",
+            "ts": [
+              1637583471797
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1637583471797,
+              "classification": "message"
+            },
+            "count": 1,
+            "metadata": {
+              "Kind": "location"
+            },
+            "edges_out_count": {
+              "attachment": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-file-docx",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "files[] attachment (docx) — document item with data",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/paoloadamo_2532883643402322",
+            "ts": [
+              1579263424487
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "data_file": "766363717107352.docx"
+            },
+            "count": 1,
+            "classification": "document",
+            "owner": "Paolo Adamo"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-attachment-missing",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "photo attachment whose uri is a bare filename (not in the archive): no data-less item, 'Missing attachments' metadata",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/nikolaynikolov_1692241320807237",
+            "ts": [
+              1512506568913
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1512506568913,
+              "classification": "message"
+            },
+            "count": 1,
+            "metadata": {
+              "Missing attachments": "1"
+            },
+            "edges_out_count": {
+              "attachment": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-attachment-expired-url",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "video attachment whose uri is an https fbcdn URL: bookmark with Status expired",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/marinaaneva_887455161333561",
+            "ts": [
+              1544731658122
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1544731658122,
+              "classification": "bookmark"
+            },
+            "count": 1,
+            "metadata": {
+              "Status": "expired",
+              "Kind": "media"
+            },
+            "data_text_contains": "fbcdn.net"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-ip-metadata",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "message with content and an 'ip' field → IP metadata (also a deleted-user thread)",
+      "select": {
+        "messages": [
+          {
+            "thread": "inbox/facebookuser_1542487619163642",
+            "ts": [
+              1406615720680
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1406615720680
+            },
+            "count": 1,
+            "owner": "Nikolay Petrov",
+            "metadata_has": [
+              "IP"
+            ],
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "1542487619163642"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-text",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "E2EE export: plain text message (camelCase layout, separate import root)",
+      "why": "data_messenger_e2e/ is a second export with its own schema; it continues the e2ee_cutover threads",
+      "select": {
+        "e2ee": [
+          {
+            "file": "Anelia Chekakchieva_40.json",
+            "ts": [
+              1746073791906
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1746073791906
+            },
+            "count": 1,
+            "classification": "message",
+            "data_text": "Благодаря <3",
+            "owner": "Nikolay Petrov",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Anelia Chekakchieva"
+              }
+            ],
+            "edges_out_count": {
+              "sent": 1
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-link",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "E2EE export: type=link (text is the URL) → text kept + bookmark",
+      "select": {
+        "e2ee": [
+          {
+            "file": "Anelia Chekakchieva_40.json",
+            "ts": [
+              1745939437363
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1745939437363,
+              "classification": "message"
+            },
+            "count": 1,
+            "owner": "Anelia Chekakchieva",
+            "data_text_contains": "facebook.com/stories",
+            "edges_out": [
+              {
+                "label": "attachment",
+                "to_item": {
+                  "classification": "bookmark",
+                  "data_text_contains": "facebook.com/stories"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-media-photo",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "E2EE export: type=media with a ./media/<uuid>.jpeg file",
+      "select": {
+        "e2ee": [
+          {
+            "file": "Anelia Chekakchieva_40.json",
+            "ts": [
+              1763050838383
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1763050838383
+            },
+            "count": 1,
+            "classification": "message",
+            "data_file": ".jpeg",
+            "data_type_prefix": "image/",
+            "owner": "Nikolay Petrov"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-voice-mp4",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "E2EE export: voice note in an .mp4 container (audio only) — typed audio/, dated by the file's own creation_time",
+      "select": {
+        "e2ee": [
+          {
+            "file": "Yoanna Petrova_57.json",
+            "ts": [
+              1720684394923
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "data_file": "8abd2499-0215-4fbd-9456-b3306872fd30.mp4"
+            },
+            "count": 1,
+            "data_type_prefix": "audio/",
+            "owner": "Nikolay Petrov"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-voice-note",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "E2EE export: .ogg voice note",
+      "select": {
+        "e2ee": [
+          {
+            "file": "Станислав Рангелов_47.json",
+            "ts": [
+              1768729391899
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1768729391899
+            },
+            "count": 1,
+            "data_file": ".ogg",
+            "data_type_prefix": "audio/"
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-failed-media",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "E2EE export: media uri is the literal 'Failed to download media'",
+      "select": {
+        "e2ee": [
+          {
+            "file": "Neli Gergova_17.json",
+            "ts": [
+              1707040144441
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1707040144441,
+              "has_file": true
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-placeholder-unsent",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "E2EE export: type=placeholder 'User unsent a message' (isUnsent) — dropped",
+      "select": {
+        "e2ee": [
+          {
+            "file": "Blagovesta Dlagatseva_27.json",
+            "ts": [
+              1729801020288
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1729801020288
+            },
+            "count": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-reaction",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "E2EE export: reactions[] (own ❤ on their message)",
+      "select": {
+        "e2ee": [
+          {
+            "file": "Vania Valt Eva_75.json",
+            "all": true
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1733491148481
+            },
+            "count": 1,
+            "owner": "Vania Valt Eva",
+            "edges_in": [
+              {
+                "label": "reacted",
+                "from_entity": "Nikolay Petrov",
+                "value": "❤"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-e2ee-continues-cutover",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "the same person's thread across both exports: last e2ee_cutover message and first E2EE message share the entities",
+      "select": {
+        "messages": [
+          {
+            "thread": "e2ee_cutover/aneliachekakchieva_890711401007937",
+            "ts": [
+              1717415147928
+            ]
+          }
+        ],
+        "e2ee": [
+          {
+            "file": "Anelia Chekakchieva_40.json",
+            "ts": [
+              1746073791906
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1717415147928
+            },
+            "count": 1,
+            "owner": "Nikolay Petrov",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Anelia Chekakchieva"
+              }
+            ]
+          },
+          {
+            "where": {
+              "ts": 1746073791906
+            },
+            "count": 1,
+            "owner": "Nikolay Petrov",
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Anelia Chekakchieva"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "fb-msg-group-basic",
+      "source": "facebook",
+      "entity": "message",
+      "subtype": "group thread (21 participants): messages point at one collection item that carries the participants",
+      "why": "a sent edge to every participant on every message does not scale and makes the conversation view unusable for groups",
+      "select": {
+        "messages": [
+          {
+            "thread": "archived_threads/basketballcuppers_4116085855122962",
+            "ts": [
+              1635354138673,
+              1624799824677
+            ]
+          }
+        ]
+      },
+      "expect": {
+        "items": [
+          {
+            "where": {
+              "ts": 1635354138673
+            },
+            "count": 1,
+            "owner": "Rory Halsall",
+            "metadata": {
+              "Thread title": "Basketball Cuppers"
+            },
+            "edges_out": [
+              {
+                "label": "in_collection",
+                "to_item": {
+                  "classification": "collection",
+                  "data_text": "Basketball Cuppers"
+                }
+              }
+            ],
+            "edges_out_count": {
+              "sent": 0,
+              "in_collection": 1
+            }
+          },
+          {
+            "where": {
+              "classification": "collection",
+              "data_text_contains": "Basketball Cuppers"
+            },
+            "count": 1,
+            "data_text": "Basketball Cuppers",
+            "owner": "Nikolay Petrov",
+            "metadata": {
+              "Kind": "thread",
+              "Participants": "21"
+            },
+            "edges_out": [
+              {
+                "label": "sent",
+                "to_entity": "Rory Halsall"
+              },
+              {
+                "label": "sent",
+                "to_entity": "Jeremy Stroud"
+              }
+            ],
+            "edges_out_count": {
+              "sent": 21
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "checks": [
+    {
+      "id": "no-mojibake-entities",
+      "sql": "select count(*) from entities where name like '%Ð%' or name like '%Ñ%'",
+      "expect": 0
+    },
+    {
+      "id": "no-links-as-message-text",
+      "sql": "select count(*) from items i join classifications c on c.id=i.classification_id where c.name='message' and (i.data_text like '%instagram.com/reel/%' or i.data_text like '%instagram.com/p/%' or i.data_text like '%facebook.com/reel/%') and i.id not in (select r.from_item_id from relationships r join items b on b.id=r.to_item_id join classifications bc on bc.id=b.classification_id where bc.name='bookmark' and r.from_item_id is not null)",
+      "expect": 0,
+      "_note": "a message may legitimately contain a link the sender typed; it must then also have its bookmark attached"
+    },
+    {
+      "id": "no-placeholder-text",
+      "sql": "select count(*) from items where data_text like '% sent an attachment.'",
+      "expect": 0
+    },
+    {
+      "id": "no-media-without-file",
+      "sql": "select count(*) from items i join classifications c on c.id=i.classification_id where c.name='media' and i.data_file is null",
+      "expect": 0
+    },
+    {
+      "id": "no-message-attachments-without-data",
+      "sql": "select count(*) from items i join classifications c on c.id=i.classification_id where c.name='message' and i.data_text is null and i.data_file is null and i.id not in (select from_item_id from relationships where from_item_id is not null)",
+      "expect": 0
+    },
+    {
+      "id": "bookmarks-have-kind",
+      "sql": "select count(*) from items i join classifications c on c.id=i.classification_id where c.name='bookmark' and json_extract(i.metadata,'$.Kind') is null",
+      "expect": 0
+    },
+    {
+      "id": "no-empty-unlinked-items",
+      "sql": "select count(*) from items where data_text is null and data_file is null and latitude is null and retrieval_key is null and id not in (select from_item_id from relationships where from_item_id is not null) and id not in (select to_item_id from relationships where to_item_id is not null)",
+      "expect": 0,
+      "_note": "pipeline prunes empty items without edges (upstream NOT IN NULL bug fixed on fork)"
+    },
+    {
+      "id": "no-empty-entity-names",
+      "sql": "select count(*) from entities where name = '' or name is null",
+      "expect": 0
+    },
+    {
+      "id": "anonymous-entities-identified-by-thread",
+      "sql": "select count(*) from entities e where e.name in ('Facebook user','Instagram user') and not exists (select 1 from entity_attributes ea join attributes a on a.id = ea.attribute_id where ea.entity_id = e.id and a.name like '%_thread_user')",
+      "expect": 0
+    },
+    {
+      "id": "named-entities-never-anonymous-identity",
+      "sql": "select count(*) from entities e join entity_attributes ea on ea.entity_id = e.id join attributes a on a.id = ea.attribute_id where a.name like '%_thread_user' and e.name not in ('Facebook user','Instagram user')",
+      "expect": 0
+    },
+    {
+      "id": "no-system-sentences-as-plain-messages",
+      "sql": "select count(*) from items i join classifications c on c.id=i.classification_id where c.name='message' and (i.data_text like '% added % to the group.' or i.data_text like '% left the group.' or i.data_text like '% named the group %' or i.data_text like 'Reacted % to your message%' or i.data_text like '% set the nickname for %' or i.data_text like '% sent an attachment.') and (i.metadata is null or json_extract(i.metadata,'$.Kind') is null)",
+      "expect": 0
+    },
+    {
+      "id": "one-entity-per-named-person",
+      "sql": "select count(*) from (select a.value from entities e join entity_attributes ea on ea.entity_id=e.id join attributes a on a.id=ea.attribute_id where a.name='facebook_name' group by a.value having count(distinct e.id) > 1)",
+      "expect": 0
+    },
+    {
+      "id": "group-messages-not-fanned-out",
+      "sql": "select count(*) from relationships r join relations rel on rel.id=r.relation_id join items i on i.id=r.from_item_id where rel.label='sent' and r.to_attribute_id is not null and exists (select 1 from relationships x join relations xr on xr.id=x.relation_id where xr.label='in_collection' and x.from_item_id=i.id)",
+      "expect": 0
+    },
+    {
+      "id": "entity-1-is-the-owner",
+      "sql": "select count(*) from entities where id = 1 and name = 'Nikolay Petrov'",
+      "expect": 1
+    },
+    {
+      "id": "owner-is-one-entity",
+      "sql": "select count(*) from entities where name = 'Nikolay Petrov'",
+      "expect": 1
+    }
+  ]
+}

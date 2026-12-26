@@ -22,6 +22,8 @@ package googlephotos
 
 import (
 	"context"
+	"path/filepath"
+	"strings"
 
 	"github.com/timelinize/timelinize/timeline"
 	"go.uber.org/zap"

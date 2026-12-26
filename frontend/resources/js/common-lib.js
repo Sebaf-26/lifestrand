@@ -1941,6 +1941,13 @@ function renderMessageItem(item, options) {
 				} else if (item.metadata) {
 					rel.to_item.metadata = item.metadata;
 				}
+				// the promoted attachment may not carry a sender or time of its own (e.g. a
+				// shared-link bookmark, which has no owner); it is displayed as the message,
+				// so inherit those from the message it belongs to
+				rel.to_item.entity = rel.to_item.entity || item.entity;
+				rel.to_item.timestamp = rel.to_item.timestamp || item.timestamp;
+				rel.to_item.data_source_name = rel.to_item.data_source_name || item.data_source_name;
+				rel.to_item.data_source_title = rel.to_item.data_source_title || item.data_source_title;
 				// finally, replace the item with the related item that we spliced out
 				item = rel.to_item;
 				break;
@@ -1949,6 +1956,11 @@ function renderMessageItem(item, options) {
 	}
 
 	const elem = cloneTemplate('#tpl-message');
+	// system notices (group membership changes, call events) and call records are kept as
+	// messages with a Kind (fork); show them as a muted line rather than a chat bubble
+	if (item.metadata?.Kind == 'system' || item.metadata?.Kind == 'call') {
+		elem.classList.add('chat-' + item.metadata.Kind);
+	}
 	$('.message-sender', elem).innerText = item.entity?.name || item.entity?.attribute?.value;
 	if (item.entity?.id == 1) {
 		// if current user (presumably, entity ID 1 -- though this could change later) is
@@ -1964,7 +1976,11 @@ function renderMessageItem(item, options) {
 	$('.data-source-icon', elem).title = item.data_source_title;
 	$('.data-source-icon', elem).dataset.bsToggle = "tooltip";
 	$('.view-item-link', elem).href = `/items/${item.repo_id}/${item.id}`;
-	$('.view-entity-link', elem).href = `/entities/${item.repo_id}/${item.entity.id}`;
+	if (item.entity?.id) {
+		$('.view-entity-link', elem).href = `/entities/${item.repo_id}/${item.entity.id}`;
+	} else {
+		$('.view-entity-link', elem)?.remove();
+	}
 
 	if (options?.withToRelations && item.related) {
 		const toContainer = document.createElement('div');
@@ -2004,6 +2020,25 @@ function renderMessageItem(item, options) {
 					videoTag.setAttribute('controls', '');
 					$('.attachments', elem).appendChild(videoTag);
 				}
+			} else if (rel.label == 'quotes' && rel.to_item) {
+				// a share of the owner's own story/post (fork): show the quoted item as an attachment
+				$('.attachments', elem).classList.remove('d-none');
+				const quoted = document.createElement('a');
+				quoted.href = `/items/${item.repo_id}/${rel.to_item.id}`;
+				quoted.className = 'd-inline-block m-1 text-decoration-none';
+				quoted.title = 'shared this';
+				if (rel.to_item.data_type?.startsWith('image/')) {
+					quoted.innerHTML = `<span class="avatar avatar-xl" style="background-image:url('${itemImgSrc(rel.to_item, true)}')"></span>`;
+				} else if (rel.to_item.data_type?.startsWith('video/')) {
+					quoted.innerHTML = `<video src="/repo/${item.repo_id}/${rel.to_item.data_file}" type="${rel.to_item.data_type}" controls></video>`;
+				} else {
+					quoted.textContent = rel.to_item.data_text ? maxlenStr(rel.to_item.data_text, 120) : `${rel.to_item.classification} #${rel.to_item.id}`;
+				}
+				const cap = document.createElement('div');
+				cap.className = 'small text-secondary';
+				cap.textContent = 'shared your story';
+				quoted.append(cap);
+				$('.attachments', elem).appendChild(quoted);
 			} else if (rel.label == 'reacted' && rel.from_entity) {
 				if (reactions[rel.value] === undefined) {
 					reactions[rel.value] = [];
@@ -2355,6 +2390,21 @@ function itemPreviews(items) {
 ////////////////////////////////////////////////////
 // Entity select dropdown
 ////////////////////////////////////////////////////
+
+// prefillEntitySelect adds the entities named in the ?entity= query parameter (comma-separated
+// ids) to an entity filter select, e.g. when arriving from an entity page's Items/Map tab (fork).
+async function prefillEntitySelect(element) {
+	const qs = queryParam("entity");
+	const select = (typeof element == 'string' ? $(element) : element)?.tomselect;
+	if (!qs || !select) return false;
+	const ids = qs.split(',').map(Number).filter(Boolean);
+	const entities = await app.SearchEntities({ repo: tlz.openRepos[0].instance_id, row_id: ids });
+	for (const ent of entities) {
+		select.addOption(ent);
+		select.addItem(ent.id, true);
+	}
+	return entities.length > 0;
+}
 
 function newEntitySelect(element, maxItems, noWrap) {
 	if ($(element).tomselect) {

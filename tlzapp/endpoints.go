@@ -214,6 +214,8 @@ func (app *App) registerCommands() {
 			Help:    "Unpauses a paused job.",
 		},
 	}
+
+	app.registerHandoffCommands()
 }
 
 type Endpoint struct {

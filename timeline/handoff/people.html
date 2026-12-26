@@ -1,0 +1,21 @@
+{{template "top" .}}
+<h1>People</h1>
+<p>Everyone in {{if .Name}}{{.Name}}'s{{else}}the{{end}} contacts, messages, and email. Someone can be listed twice if two services knew them by different details.</p>
+{{- range .Content}}
+<section class="person" id="{{.ID}}">
+	{{- with .Preview}}<img src="{{.}}" alt="" loading="lazy">{{end}}
+	<div>
+		<h2>{{.Name}}</h2>
+		{{- with .Details}}
+		<dl>{{range .}}<dt>{{index . 0}}</dt><dd>{{index . 1}}</dd>{{end}}</dl>
+		{{- end}}
+		{{- range .Conversations}}
+		<p><a href="{{.Page}}">{{.Title}}</a> <span class="small">({{.Summary}})</span></p>
+		{{- end}}
+		{{- if .Emails}}
+		<p class="small">{{many .Emails "email"}}</p>
+		{{- end}}
+	</div>
+</section>
+{{- end}}
+{{template "bottom" .}}

@@ -1,0 +1,8 @@
+{{template "top" .}}
+<h1>{{.Title}}</h1>
+<ul class="tiles">
+	{{- range .Content}}
+	<li><a href="{{.Page}}">{{if .Preview}}<img src="{{.Preview}}" alt="" loading="lazy">{{else}}<span class="blank"></span>{{end}}<strong>{{.Title}}</strong><span>{{.Summary}}</span></a></li>
+	{{- end}}
+</ul>
+{{template "bottom" .}}

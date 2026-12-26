@@ -211,6 +211,27 @@ function jobProgressUpdate(job) {
 				</svg>`;
 		}
 	}
+	else if (job.type == "handoff")
+	{
+		for (const elem of $$(`.job-title.job-id-${job.id}`)) {
+			elem.innerText = "Make a package";
+		}
+		for (const elem of $$(`.job-name.job-id-${job.id}`)) {
+			elem.innerText = "Package";
+		}
+		for (const elem of $$(`.job-icon.job-id-${job.id}`)) {
+			elem.innerHTML = `
+				<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+					stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+					class="icon icon-tabler icons-tabler-outline icon-tabler-package">
+					<path stroke="none" d="M0 0h24v24H0z" fill="none" />
+					<path d="M12 3l8 4.5v9l-8 4.5l-8 -4.5v-9l8 -4.5" />
+					<path d="M12 12l8 -4.5" />
+					<path d="M12 12v9" />
+					<path d="M12 12l-8 -4.5" />
+				</svg>`;
+		}
+	}
 
 	if (job.state == "queued")
 	{

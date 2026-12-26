@@ -1,0 +1,12 @@
+{{template "top" .}}
+<h1>{{.Title}}</h1>
+{{template "pager" .}}
+{{- range .Content}}
+<article class="post" id="{{.ID}}">
+	<h2>{{if .Date}}{{.Date}}{{else}}No date{{end}}</h2>
+	<p class="small">{{with .Author}}{{.}}{{end}}{{with .To}} to {{.}}{{end}}{{if .Author}}, {{end}}{{.Source}}{{if and .Title (ne .Title .Text)}}<br>{{.Title}}{{end}}</p>
+	{{template "body" .}}
+</article>
+{{- end}}
+{{template "pager" .}}
+{{template "bottom" .}}

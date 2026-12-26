@@ -860,6 +860,6 @@ class ArchiveDemo {
 
 		$('.demo-number', this.stage).innerText = beat.step.n;
 		$('.demo-caption-text', this.stage).innerText = beat.step.caption;
-		this.position.innerText = `${beat.step.part || this.demo.part || 'Ask for your archive'}: step ${beat.step.n}`;
+		this.position.innerText = `${beat.step.part || this.demo.part || 'Ask for your copy'}: step ${beat.step.n}`;
 	}
 }

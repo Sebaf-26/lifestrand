@@ -13,79 +13,78 @@ import (
 )
 
 // places_you_have_been_tagged_in.json (year 2024+)
-type fbTaggedPlaces []struct {
+type fbTaggedPlace struct {
 	Media       []any          `json:"media"`
 	LabelValues []fbLabelValue `json:"label_values"`
 	FBID        string         `json:"fbid"` // Facebook ID
 }
 
-// Generated January 2023
+// profileInfo is the content of profile_information.json. The object it is in is
+// named "profile" in 2021 and "profile_v2" since 2023 at the latest.
 type profileInfo struct {
-	ProfileV2 struct {
-		Name struct {
-			FullName   string `json:"full_name"`
-			FirstName  string `json:"first_name"`
-			MiddleName string `json:"middle_name"`
-			LastName   string `json:"last_name"`
-		} `json:"name"`
-		Emails struct {
-			Emails          []string `json:"emails"`
-			PreviousEmails  []string `json:"previous_emails"`
-			PendingEmails   []any    `json:"pending_emails"`
-			AdAccountEmails []any    `json:"ad_account_emails"`
-		} `json:"emails"`
-		Birthday fbDate `json:"birthday"`
-		Gender   struct {
-			GenderOption string `json:"gender_option"`
-			Pronoun      string `json:"pronoun"`
-		} `json:"gender"`
-		PreviousNames []any `json:"previous_names"`
-		OtherNames    []struct {
-			Name      string `json:"name"`
-			Type      string `json:"type"`
-			Timestamp int    `json:"timestamp"`
-		} `json:"other_names"`
-		Hometown struct {
-			Name      string `json:"name"`
-			Timestamp int    `json:"timestamp"`
-		} `json:"hometown"`
-		Relationship struct {
-			Status      string `json:"status"`
-			Partner     string `json:"partner"`
-			Anniversary fbDate `json:"anniversary"`
-			Timestamp   int    `json:"timestamp"`
-		} `json:"relationship"`
-		FamilyMembers []struct {
-			Name      string `json:"name"`
-			Relation  string `json:"relation"`
-			Timestamp int    `json:"timestamp"`
-		} `json:"family_members"`
-		EducationExperiences []struct {
-			Name           string   `json:"name"`
-			StartTimestamp int      `json:"start_timestamp,omitempty"`
-			EndTimestamp   int      `json:"end_timestamp"`
-			Graduated      bool     `json:"graduated"`
-			Concentrations []string `json:"concentrations"`
-			Degree         string   `json:"degree,omitempty"`
-			SchoolType     string   `json:"school_type"`
-			Timestamp      int      `json:"timestamp"`
-		} `json:"education_experiences"`
-		WorkExperiences []any `json:"work_experiences"`
-		BloodInfo       struct {
-			BloodDonorStatus string `json:"blood_donor_status"`
-		} `json:"blood_info"`
-		Websites []struct {
-			Address string `json:"address"`
-		} `json:"websites"`
-		PhoneNumbers []struct {
-			PhoneType   string `json:"phone_type"`
-			PhoneNumber string `json:"phone_number"`
-			Verified    bool   `json:"verified"`
-		} `json:"phone_numbers"`
-		Username              string `json:"username"`
-		RegistrationTimestamp int    `json:"registration_timestamp"`
-		ProfileURI            string `json:"profile_uri"`
-	} `json:"profile_v2"`
+	Name struct {
+		FullName   string `json:"full_name"`
+		FirstName  string `json:"first_name"`
+		MiddleName string `json:"middle_name"`
+		LastName   string `json:"last_name"`
+	} `json:"name"`
+	Emails struct {
+		Emails          []string `json:"emails"`
+		PreviousEmails  []string `json:"previous_emails"`
+		PendingEmails   []any    `json:"pending_emails"`
+		AdAccountEmails []any    `json:"ad_account_emails"`
+	} `json:"emails"`
+	Birthday fbDate `json:"birthday"`
+	Gender   struct {
+		GenderOption string `json:"gender_option"`
+		Pronoun      string `json:"pronoun"`
+	} `json:"gender"`
+	PreviousNames []any `json:"previous_names"`
+	OtherNames    []struct {
+		Name      string `json:"name"`
+		Type      string `json:"type"`
+		Timestamp int    `json:"timestamp"`
+	} `json:"other_names"`
+	Hometown struct {
+		Name      string `json:"name"`
+		Timestamp int    `json:"timestamp"`
+	} `json:"hometown"`
+	Relationship struct {
+		Status      string `json:"status"`
+		Partner     string `json:"partner"`
+		Anniversary fbDate `json:"anniversary"`
+		Timestamp   int    `json:"timestamp"`
+	} `json:"relationship"`
+	FamilyMembers []struct {
+		Name      string `json:"name"`
+		Relation  string `json:"relation"`
+		Timestamp int    `json:"timestamp"`
+	} `json:"family_members"`
+	EducationExperiences []struct {
+		Name           string   `json:"name"`
+		StartTimestamp int      `json:"start_timestamp,omitempty"`
+		EndTimestamp   int      `json:"end_timestamp"`
+		Graduated      bool     `json:"graduated"`
+		Concentrations []string `json:"concentrations"`
+		Degree         string   `json:"degree,omitempty"`
+		SchoolType     string   `json:"school_type"`
+		Timestamp      int      `json:"timestamp"`
+	} `json:"education_experiences"`
+	WorkExperiences []any `json:"work_experiences"`
+	BloodInfo       struct {
+		BloodDonorStatus string `json:"blood_donor_status"`
+	} `json:"blood_info"`
+	Websites []struct {
+		Address string `json:"address"`
+	} `json:"websites"`
+	PhoneNumbers []struct {
+		PhoneType   string `json:"phone_type"`
+		PhoneNumber string `json:"phone_number"`
+		Verified    bool   `json:"verified"`
+	} `json:"phone_numbers"`
+	Username              string `json:"username"`
+	RegistrationTimestamp int    `json:"registration_timestamp"`
+	ProfileURI            string `json:"profile_uri"`
 }
 
 type fbDate struct {
@@ -94,7 +93,7 @@ type fbDate struct {
 	Day   int `json:"day"`
 }
 
-type yourPosts []struct {
+type fbPost struct {
 	Timestamp   int64 `json:"timestamp"`
 	Attachments []struct {
 		Data []struct {
@@ -113,23 +112,20 @@ type yourPosts []struct {
 				Address string `json:"address"`
 				URL     string `json:"url"`
 			} `json:"place"`
+			LifeEvent struct {
+				Title     string `json:"title"`
+				StartDate fbDate `json:"start_date"`
+			} `json:"life_event"`
 		} `json:"data"`
 	} `json:"attachments,omitempty"`
 	Data []struct {
-		Post string `json:"post"`
+		Post               string `json:"post"`
+		BackdatedTimestamp int64  `json:"backdated_timestamp"`
 	} `json:"data"`
 	Title string `json:"title,omitempty"`
 	Tags  []struct {
 		Name string `json:"name"`
 	} `json:"tags,omitempty"`
-}
-
-type fbYourUncategorizedPhotos struct {
-	OtherPhotosV2 []fbArchiveMedia `json:"other_photos_v2"`
-}
-
-type fbYourVideos struct {
-	VideosV2 []fbArchiveMedia `json:"videos_v2"`
 }
 
 type fbArchiveMedia struct {
@@ -150,11 +146,12 @@ type fbArchiveMedia struct {
 	Description string `json:"description"`
 }
 
-func (m fbArchiveMedia) fillItem(item *timeline.Item, d timeline.DirEntry, postText string, logger *zap.Logger) {
+func (m fbArchiveMedia) fillItem(item *timeline.Item, d timeline.DirEntry, postText string, params timeline.ImportParams) {
 	// the media item might not be in this archive if it's a multi-archive export, so set a retrieval key so we can
 	// fill the item in later
 	retKey := retrievalKey(d, m.URI)
 	item.Retrieval.SetKey(retKey)
+	params.Report.Expect(retKey)
 	item.Retrieval.FieldUpdatePolicies = map[string]timeline.FieldUpdatePolicy{
 		"intermediate_location": timeline.UpdatePolicyPreferExisting,
 		"timestamp":             timeline.UpdatePolicyPreferIncoming,
@@ -203,7 +200,7 @@ func (m fbArchiveMedia) fillItem(item *timeline.Item, d timeline.DirEntry, postT
 				// which results in a Very Wrong Timestamp. I don't know what to make of this
 				// value, so we have to simply throw it away.
 				if item.Timestamp.Year() <= 0 {
-					logger.Warn("data source provided TakenTimestamp that is before year 0; not using it", zap.Time("taken_timestamp", item.Timestamp))
+					params.Log.Warn("data source provided TakenTimestamp that is before year 0; not using it", zap.Time("taken_timestamp", item.Timestamp))
 					item.Timestamp = time.Time{}
 				}
 			}
@@ -229,8 +226,10 @@ func (m fbArchiveMedia) fillItem(item *timeline.Item, d timeline.DirEntry, postT
 		}
 	} else if m.MediaMetadata.VideoMetadata != nil {
 		for _, exif := range m.MediaMetadata.VideoMetadata.EXIFData {
-			item.Metadata["Upload IP"] = exif.UploadTimestamp
-			item.Metadata["Upload timestamp"] = time.Unix(exif.UploadTimestamp, 0).UTC()
+			item.Metadata["Upload IP"] = exif.UploadIP
+			if exif.UploadTimestamp > 0 {
+				item.Metadata["Upload timestamp"] = time.Unix(exif.UploadTimestamp, 0).UTC()
+			}
 		}
 	}
 }
@@ -245,6 +244,7 @@ func retrievalKey(d timeline.DirEntry, pathOrURI string) string {
 	return fmt.Sprintf("facebook::%s::%s", exportID, pathOrURI)
 }
 
+// messages/.../message_1.json
 type fbMessengerThread struct {
 	Participants []struct {
 		Name string `json:"name"`
@@ -266,6 +266,7 @@ type fbMessengerThread struct {
 		Videos     []fbArchiveMedia `json:"videos,omitempty"`
 		GIFs       []fbArchiveMedia `json:"gifs,omitempty"`
 		AudioFiles []fbArchiveMedia `json:"audio_files,omitempty"`
+		Files      []fbArchiveMedia `json:"files,omitempty"`
 		Sticker    fbArchiveMedia   `json:"sticker,omitempty"`
 	} `json:"messages"`
 	Title              string `json:"title"`
@@ -350,8 +351,6 @@ type fbLabelValue struct {
 		Value string `json:"value"`
 	} `json:"dict,omitempty"`
 }
-
-type fbCheckIns []fbCheckIn
 
 type fbCheckIn struct {
 	Timestamp   int            `json:"timestamp"`

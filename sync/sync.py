@@ -245,7 +245,12 @@ def immich(tl, stato, adesso):
     return "importazione avviata, senza copiare le foto", lavoro
 
 
-CHAT_PER_GIRO = 40        # poche alla volta, per non insospettire WhatsApp
+# poche letture e distanziate, per non insospettire WhatsApp
+CHAT_PER_GIRO = 40        # già lette altre volte: servono solo i messaggi nuovi
+CHAT_NUOVE_PER_GIRO = 10  # da leggere dall'inizio
+PAUSA_FRA_CHAT = (8, 25)  # secondi
+RIPOSO = dt.timedelta(hours=12)  # fra una lettura e l'altra, anche premendo «Sincronizza ora»
+LETTURA = "whatsapp-lettura.json"
 PERSONE_PER_GRUPPO = 60   # i gruppi più grandi si saltano
 DA_SALTARE = {"call", "revoked", "order", "product", "masked", "unknown"}
 
@@ -261,8 +266,8 @@ def openwa(c):
                                         metodo=metodo, attesa=attesa)
                 return risposta
             except RuntimeError as e:
-                # 409 e 503: WhatsApp Web si sta ricaricando; 429: troppe richieste
-                if pausa == 60 or not re.match("HTTP (409|429|503) ", str(e)):
+                # 409 e 503: WhatsApp Web si sta ricaricando
+                if pausa == 60 or not re.match("HTTP (409|503) ", str(e)):
                     raise
     return leggi_da
 
@@ -276,11 +281,16 @@ def nome_chiave(id_messaggio):
 def whatsapp(tl, stato, adesso):
     if not conferma(tl, stato):
         return ANCORA, stato["attesa"]["lavoro"]
+    ultima = leggi(os.path.join(USCITA, LETTURA)).get("quando")
+    if ultima and adesso < (libero := dt.datetime.fromisoformat(ultima) + RIPOSO):
+        return f"già letto da poco: si può rileggere dalle {libero.astimezone():%H:%M}", None
     c = configurazione()["whatsapp"]
     api = openwa(c)
     sessione = next((s for s in api("sessions") if s["status"] == "ready"), None)
     if not sessione:
         raise RuntimeError("WhatsApp non è collegato: avvia la sessione in OpenWA")
+    # si segna prima di cominciare: vale anche se la lettura non arriva in fondo
+    scrivi(LETTURA, {"quando": adesso.isoformat()})
     base = f"sessions/{sessione['id']}/"
     lette, numeri = stato.get("chat", {}), stato.setdefault("numeri", {})
 
@@ -297,19 +307,26 @@ def whatsapp(tl, stato, adesso):
             and (x["kind"] == "individual" or (x["kind"] == "group" and c.get("gruppi")))
             and x["timestamp"] > lette.get(x["id"], 0)]
     chat.sort(key=lambda x: -x["timestamp"])
+    scelte = [x for x in chat if x["id"] in lette][:CHAT_PER_GIRO]
+    scelte += [x for x in chat if x["id"] not in lette][:CHAT_NUOVE_PER_GIRO]
     cartella = os.path.join(USCITA, "whatsapp")
     shutil.rmtree(cartella, ignore_errors=True)
     os.makedirs(os.path.join(cartella, "media"))
     io = sessione.get("phone")
-    uscite, fatte, totale, saltate = [], {}, 0, 0
-    for x in chat[:CHAT_PER_GIRO]:
-        time.sleep(random.uniform(1, 4))
+    uscite, fatte, totale, saltate, di_fila = [], {}, 0, 0, 0
+    for x in scelte:
+        time.sleep(random.uniform(*PAUSA_FRA_CHAT))
         try:
             esito = una_chat(api, base, x, lette.get(x["id"], 0), persona, cartella, io)
         except (RuntimeError, OSError) as e:
             log("whatsapp: una chat non è stata letta:", re.sub(r"\d{6,}", "…", str(e)))
             saltate += 1
+            di_fila += 1
+            if di_fila == 3 or str(e).startswith("HTTP 429 "):
+                log("whatsapp: troppi errori, ci si ferma qui")
+                break
             continue
+        di_fila = 0
         fatte[x["id"]] = x["timestamp"]
         if esito and esito["messages"]:
             uscite.append(esito)
@@ -317,8 +334,8 @@ def whatsapp(tl, stato, adesso):
     if chat and not fatte:
         raise RuntimeError("OpenWA non ha dato nessuna chat")
     testo = f"{totale} messaggi letti"
-    if len(chat) > CHAT_PER_GIRO:
-        testo += f", altre {len(chat) - CHAT_PER_GIRO} chat al prossimo giro"
+    if len(chat) > len(scelte):
+        testo += f", altre {len(chat) - len(scelte)} chat ai prossimi giri"
     if saltate:
         testo += f", {saltate} chat da riprovare"
     if not uscite:

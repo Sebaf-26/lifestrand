@@ -17,6 +17,7 @@ func init() {
 		Title:           "WhatsApp",
 		Icon:            "whatsapp.svg",
 		Description:     "A WhatsApp Chat Export containing (most of the) information from a chat between a fixed set of people",
+		NewOptions:      func() any { return new(Options) },
 		NewFileImporter: func() timeline.FileImporter { return new(Importer) },
 	})
 	if err != nil {
@@ -29,6 +30,10 @@ type Importer struct{}
 
 // Recognize returns whether the input is supported.
 func (Importer) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ timeline.RecognizeParams) (timeline.Recognition, error) {
+	if isGatewayFolder(dirEntry) {
+		return timeline.Recognition{Confidence: 1}, nil
+	}
+
 	// Standard WhatsApp export name
 	if dirEntry.FileExists(chatPath) {
 		return timeline.Recognition{Confidence: 0.8}, nil
@@ -44,7 +49,11 @@ func (Importer) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ timel
 }
 
 // FileImport imports data from the file or folder.
-func (i *Importer) FileImport(_ context.Context, dirEntry timeline.DirEntry, params timeline.ImportParams) error {
+func (i *Importer) FileImport(ctx context.Context, dirEntry timeline.DirEntry, params timeline.ImportParams) error {
+	if isGatewayFolder(dirEntry) {
+		return importGateway(ctx, dirEntry, params)
+	}
+
 	// Try default path first, then fall back to the selected file if it's a WhatsApp export
 	chatFilePath := chatPath
 

@@ -6,6 +6,7 @@ const integrationInfo = {
 	dawarich: { title: "Dawarich", icon: "geojson", url: "http://IP:3000" },
 	airtrail: { title: "AirTrail", icon: "airtrail", url: "http://IP:8099" },
 	traintrail: { title: "TrainTrail", icon: "traintrail", url: "http://IP:8089" },
+	whatsapp: { title: "WhatsApp", icon: "whatsapp", url: "http://IP:2785", groups: true },
 	immich: { title: "Immich", icon: "immich" },
 };
 
@@ -110,6 +111,7 @@ function integrationCard(source, status, jobs) {
 	configure.dataset.name = source.nome;
 	configure.dataset.url = source.url || "";
 	configure.dataset.hasKey = source.chiave ? "1" : "";
+	configure.dataset.groups = source.gruppi ? "1" : "";
 	configure.classList.toggle('d-none', !info.url);
 	const toggle = $('.integration-toggle', card);
 	toggle.dataset.name = source.nome;
@@ -145,13 +147,15 @@ on('click', '.integration-toggle', async event => {
 });
 
 on('click', '.integration-configure', event => {
-	const { name, url, hasKey } = event.target.closest('.integration-configure').dataset;
+	const { name, url, hasKey, groups } = event.target.closest('.integration-configure').dataset;
 	$('#integration-form').dataset.name = name;
 	$('#integration-form-title').innerText = integrationInfo[name].title;
 	$('#integration-url').value = url;
 	$('#integration-url').placeholder = integrationInfo[name].url;
 	$('#integration-key').value = "";
 	$('#integration-key').placeholder = hasKey ? "Già salvata" : "";
+	$('#integration-groups-row').classList.toggle('d-none', !integrationInfo[name].groups);
+	$('#integration-groups').checked = !!groups;
 	$('#integration-error').innerText = "";
 });
 
@@ -165,6 +169,7 @@ on('submit', '#integration-form', async event => {
 			enabled: true,
 			url: $('#integration-url').value,
 			key: $('#integration-key').value,
+			groups: $('#integration-groups').checked,
 		});
 	} catch {
 		result = { reason: "Il servizio di sincronizzazione non risponde" };

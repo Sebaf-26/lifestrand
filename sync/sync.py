@@ -1,14 +1,19 @@
 """Ogni notte scarica le novità dalle altre app di casa e le importa in Timelinize.
 
-Usa solo la libreria standard. Le chiavi arrivano dalle variabili d'ambiente e non
-vengono mai scritte nei log.
+Usa solo la libreria standard. Le chiavi si scrivono nella pagina Integrazioni e non
+finiscono mai nei log.
 
   python sync.py        resta acceso e parte ogni giorno all'ora scelta
   python sync.py ora    fa un giro subito ed esce
 """
+import base64
 import datetime as dt
 import json
+import mimetypes
 import os
+import random
+import re
+import shutil
 import sys
 import threading
 import time
@@ -130,6 +135,8 @@ def conferma(tl, stato):
         return False
     if esito == "succeeded":
         stato["fino_a"] = attesa["fino_a"]
+        if "chat" in attesa:
+            stato.setdefault("chat", {}).update(attesa["chat"])
     del stato["attesa"]
     return True
 
@@ -238,11 +245,149 @@ def immich(tl, stato, adesso):
     return "importazione avviata, senza copiare le foto", lavoro
 
 
+CHAT_PER_GIRO = 40        # poche alla volta, per non insospettire WhatsApp
+PERSONE_PER_GRUPPO = 60   # i gruppi più grandi si saltano
+DA_SALTARE = {"call", "revoked", "order", "product", "masked", "unknown"}
+
+
+def openwa(c):
+    """Letture da OpenWA, al massimo una al secondo."""
+    def leggi_da(percorso, metodo=None, attesa=300, **parametri):
+        time.sleep(1.1)
+        q = "?" + urllib.parse.urlencode(parametri) if parametri else ""
+        risposta, _ = richiesta(c["url"] + "/api/" + percorso + q, intestazioni={"X-API-Key": c["chiave"]},
+                                metodo=metodo, attesa=attesa)
+        return risposta
+    return leggi_da
+
+
+def nome_chiave(id_messaggio):
+    # "true_<chat>_<chiave>[_<autore>]": la chat può cambiare forma, la chiave no
+    pezzi = id_messaggio.split("_")
+    return pezzi[2] if len(pezzi) > 2 else id_messaggio
+
+
+def whatsapp(tl, stato, adesso):
+    if not conferma(tl, stato):
+        return ANCORA, stato["attesa"]["lavoro"]
+    c = configurazione()["whatsapp"]
+    api = openwa(c)
+    sessione = next((s for s in api("sessions") if s["status"] == "ready"), None)
+    if not sessione:
+        raise RuntimeError("WhatsApp non è collegato: avvia la sessione in OpenWA")
+    base = f"sessions/{sessione['id']}/"
+    lette, numeri = stato.get("chat", {}), stato.setdefault("numeri", {})
+
+    def persona(ident, nome=None):
+        if ident.endswith("@c.us"):
+            telefono = ident.split("@")[0]
+        else:
+            if ident not in numeri:
+                numeri[ident] = api(base + f"contacts/{urllib.parse.quote(ident)}/phone").get("phone")
+            telefono = numeri[ident]
+        return {"id": ident, "phone": telefono or "", "name": nome or ""}
+
+    chat = [x for x in api(base + "chats") if x.get("timestamp")
+            and (x["kind"] == "individual" or (x["kind"] == "group" and c.get("gruppi")))
+            and x["timestamp"] > lette.get(x["id"], 0)]
+    chat.sort(key=lambda x: -x["timestamp"])
+    cartella = os.path.join(USCITA, "whatsapp")
+    shutil.rmtree(cartella, ignore_errors=True)
+    os.makedirs(os.path.join(cartella, "media"))
+    io = sessione.get("phone")
+    uscite, fatte, totale, saltate = [], {}, 0, 0
+    for x in chat[:CHAT_PER_GIRO]:
+        time.sleep(random.uniform(1, 4))
+        try:
+            esito = una_chat(api, base, x, lette.get(x["id"], 0), persona, cartella, io)
+        except (RuntimeError, OSError) as e:
+            log("whatsapp: una chat non è stata letta:", re.sub(r"\d{6,}", "…", str(e)))
+            saltate += 1
+            continue
+        fatte[x["id"]] = x["timestamp"]
+        if esito and esito["messages"]:
+            uscite.append(esito)
+            totale += len(esito["messages"])
+    if chat and not fatte:
+        raise RuntimeError("OpenWA non ha dato nessuna chat")
+    testo = f"{totale} messaggi letti"
+    if len(chat) > CHAT_PER_GIRO:
+        testo += f", altre {len(chat) - CHAT_PER_GIRO} chat al prossimo giro"
+    if saltate:
+        testo += f", {saltate} chat da riprovare"
+    if not uscite:
+        lette.update(fatte)
+        stato["chat"] = lette
+        return testo, None
+    scrivi("whatsapp/whatsapp-sync.json", {"chats": uscite})
+    lavoro = tl.importa("whatsapp", [INGRESSO + "/whatsapp"])
+    stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat(), "chat": fatte}
+    return testo, lavoro
+
+
+def una_chat(api, base, x, da, persona, cartella, io):
+    gruppo = x["kind"] == "group"
+    if gruppo:
+        partecipanti = api(base + "groups/" + urllib.parse.quote(x["id"])).get("participants") or []
+        if not 0 < len(partecipanti) <= PERSONE_PER_GRUPPO:
+            return None
+        membri = [persona(p["id"], p.get("name")) for p in partecipanti]
+        membri = [m for m in membri if not io or m["phone"] != io]
+    else:
+        membri = [persona(x["id"], x.get("name"))]
+        if io and membri[0]["phone"] == io:
+            membri = []  # la chat con se stessi
+    per_id = {m["id"]: m for m in membri}
+
+    storia = base + f"messages/{urllib.parse.quote(x['id'])}/history"
+    recenti = api(storia, limit=100, includeMedia="true")
+    messaggi = {nome_chiave(m["id"]): m for m in recenti}
+    if not da or (recenti and min(m["timestamp"] for m in recenti) > da):
+        # servono anche quelli prima: arrivano senza foto e video
+        for m in api(storia, limit=2000, deep="true"):
+            messaggi.setdefault(nome_chiave(m["id"]), m)
+
+    puliti = []
+    for chiave, m in sorted(messaggi.items(), key=lambda v: v[1]["timestamp"]):
+        if m["timestamp"] <= da or m.get("type") in DA_SALTARE:
+            continue
+        p = {"id": chiave, "timestamp": m["timestamp"], "from_me": bool(m.get("fromMe")), "text": m.get("body") or ""}
+        if not p["from_me"]:
+            contatto, chi = m.get("contact") or {}, (m.get("author") if gruppo else x["id"]) or m["from"]
+            if chi not in per_id:
+                per_id[chi] = persona(chi, contatto.get("name") or contatto.get("pushName"))
+            elif not per_id[chi]["name"]:
+                per_id[chi]["name"] = contatto.get("name") or contatto.get("pushName") or ""
+            p["sender"] = per_id[chi]
+        if m.get("isForwarded"):
+            p["forwarded"] = True
+        if m.get("type") == "poll" and m.get("poll"):
+            p["text"] = "\n".join([m["poll"].get("name") or "", *("- " + o for o in m["poll"].get("options") or [])])
+        if m.get("location"):
+            luogo = m["location"]
+            p["location"] = {k: luogo[k] for k in ("latitude", "longitude")}
+            # il corpo di una posizione è l'anteprima della mappa, non un testo
+            p["text"] = " ".join(filter(None, (luogo.get("description"), luogo.get("address"))))
+        media = m.get("media") or {}
+        if media.get("data"):
+            tipo = (media.get("mimetype") or "application/octet-stream").split(";")[0].strip()
+            est = os.path.splitext(media.get("filename") or "")[1] or mimetypes.guess_extension(tipo) or ""
+            file = re.sub(r"[^A-Za-z0-9]", "", chiave)[:80] + re.sub(r"[^A-Za-z0-9.]", "", est)[:10]
+            with open(os.path.join(cartella, "media", file), "wb") as f:
+                f.write(base64.b64decode(media["data"]))
+            p["media"] = {"file": "media/" + file, "filename": media.get("filename") or file, "type": tipo}
+            if p["text"] == media.get("filename"):
+                p["text"] = ""
+        puliti.append(p)
+    return {"id": x["id"], "name": x.get("name") or "", "group": gruppo, "members": membri, "messages": puliti}
+
+
 FONTI = {
     "dawarich": dawarich,
     "airtrail": viaggi("airtrail", "/api/flight/list", "flights"),
     "traintrail": viaggi("traintrail", "/api/journey/list", "journeys"),
     "immich": immich,
+    "whatsapp": whatsapp,
 }
 
 
@@ -271,6 +416,7 @@ PROVE = {
     "dawarich": ("/api/v1/points?per_page=1&page=1&start_at=2020-01-01T00:00:00Z&end_at=2020-01-02T00:00:00Z", lambda r: isinstance(r, list)),
     "airtrail": ("/api/flight/list", lambda r: isinstance(r, dict) and "flights" in r),
     "traintrail": ("/api/journey/list", lambda r: isinstance(r, dict) and "journeys" in r),
+    "whatsapp": ("/api/auth/validate", lambda r: isinstance(r, dict) and r.get("valid")),
 }
 
 
@@ -302,7 +448,10 @@ def configura(nome, dati):
         raise ValueError("La chiave API contiene caratteri non validi")
     percorso, giusta = PROVE[nome]
     try:
-        risposta, _ = richiesta(url + percorso, chiave, attesa=15)
+        if nome == "whatsapp":
+            risposta, _ = richiesta(url + percorso, intestazioni={"X-API-Key": chiave}, metodo="POST", attesa=15)
+        else:
+            risposta, _ = richiesta(url + percorso, chiave, attesa=15)
     except RuntimeError as e:
         raise ValueError("La chiave API non è valida" if "chiave non valida" in str(e) else str(e)) from None
     except ValueError:
@@ -312,6 +461,10 @@ def configura(nome, dati):
     if not giusta(risposta):
         raise ValueError("A questo indirizzo risponde un'altra app")
     c[nome] = {"url": url, "chiave": chiave, "accesa": True}
+    if nome == "whatsapp":
+        if risposta.get("role") != "viewer":
+            raise ValueError("Serve una chiave con ruolo viewer, che può solo leggere")
+        c[nome]["gruppi"] = bool(dati.get("gruppi"))
     salva_configurazione(c)
 
 
@@ -405,7 +558,8 @@ class Pagina(BaseHTTPRequestHandler):
             "occupato": OCCUPATO.locked(),
             "corrente": CORRENTE["fonte"],
             "fonti": [{"nome": n, "attiva": attiva(n), "ultimo": risultati.get(n), "url": c.get(n, {}).get("url"),
-                       "chiave": bool(c.get(n, {}).get("chiave"))} for n in FONTI],
+                       "chiave": bool(c.get(n, {}).get("chiave")), "gruppi": bool(c.get(n, {}).get("gruppi"))}
+                      for n in FONTI],
         })
 
     def configura(self, nome):

@@ -373,7 +373,7 @@ func (e *Entity) Anonymize(opts ObfuscationOptions) {
 				e.Attributes[i].Value = faker.PhoneFormatted()
 			case "birth_date":
 				e.Attributes[i].Value = gofakeit.Date()
-			case "birth_place":
+			case "birth_place", AttributeHomePlace:
 				e.Attributes[i].Value = gofakeit.City() + ", " + gofakeit.StateAbr()
 			default:
 				e.Attributes[i].Value = safeRandomString(len(e.Attributes[i].valueString()), false, src)

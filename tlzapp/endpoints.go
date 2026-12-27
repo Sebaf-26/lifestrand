@@ -97,6 +97,12 @@ func (app *App) registerCommands() {
 			Method:  http.MethodGet,
 			Help:    "Returns a list of root paths for a file picker.",
 		},
+		"edit-entity": {
+			Handler: app.server.handleEditEntity,
+			Method:  http.MethodPost,
+			Payload: editEntityPayload{},
+			Help:    "Changes the name, picture and personal details of an entity.",
+		},
 		"get-entity": {
 			Handler: app.server.handleGetEntity,
 			Method:  http.MethodPost,

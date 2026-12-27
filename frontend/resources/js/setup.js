@@ -139,6 +139,12 @@ on('click', '#continue', async () => {
 				value: new Date($('[name=dob-year').value, $('[name=dob-month]').value, $('[name=dob-day]').value)
 			});
 		}
+		if ($('[name=home_place]').value) {
+			attributes.push({
+				name: "home_place",
+				value: $('[name=home_place]').value
+			});
+		}
 		if ($('[name=birth_place').value) {
 			attributes.push({
 				name: "birth_place",

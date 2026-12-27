@@ -64,6 +64,17 @@ func (s *server) handleAddEntity(w http.ResponseWriter, r *http.Request) error {
 	return jsonResponse(w, nil, s.app.AddEntity(payload.RepoID, payload.Entity))
 }
 
+type editEntityPayload struct {
+	RepoID   string              `json:"repo_id"`
+	EntityID uint64              `json:"entity_id"`
+	Edit     timeline.EntityEdit `json:"edit"`
+}
+
+func (s *server) handleEditEntity(w http.ResponseWriter, r *http.Request) error {
+	payload := r.Context().Value(ctxKeyPayload).(*editEntityPayload)
+	return jsonResponse(w, nil, s.app.EditEntity(payload.RepoID, payload.EntityID, payload.Edit))
+}
+
 type getEntityPayload struct {
 	RepoID   string `json:"repo_id"`
 	EntityID uint64 `json:"entity_id"`

@@ -220,6 +220,14 @@ func (app App) AddEntity(repoID string, entity timeline.Entity) error {
 	return tl.StoreEntity(context.TODO(), entity)
 }
 
+func (app App) EditEntity(repoID string, entityID uint64, edit timeline.EntityEdit) error {
+	tl, err := getOpenTimeline(repoID)
+	if err != nil {
+		return err
+	}
+	return tl.EditEntity(app.ctx, entityID, edit)
+}
+
 func (app App) GetEntity(repoID string, entityID uint64) (timeline.Entity, error) {
 	tl, err := getOpenTimeline(repoID)
 	if err != nil {

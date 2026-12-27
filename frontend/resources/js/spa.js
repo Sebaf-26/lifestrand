@@ -282,11 +282,11 @@ async function updateRepoOwners(forced) {
 		const repoOwner = tlz.openRepos[0].owner;
 		store('owner', repoOwner);
 		
-		let birthPlace = "";
+		let homePlace = "";
 		if (repoOwner.attributes) {
 			for (const attr of repoOwner.attributes) {
-				if (attr.name == "birth_place") {
-					birthPlace = attr.value;
+				if (attr.name == "home_place") {
+					homePlace = attr.value;
 					break;
 				}
 			}
@@ -294,7 +294,7 @@ async function updateRepoOwners(forced) {
 
 		repoOwner.forceUpdate = forced; // can notify UI to load new profile picture or other details, if applicable
 		$('#repo-owner-name').innerText = repoOwner.name;
-		$('#repo-owner-title').innerText = birthPlace;
+		$('#repo-owner-title').innerText = homePlace;
 		$('#repo-owner-avatar').innerHTML = avatar(false, repoOwner, "avatar-sm");
 		$('header .profile-link').href = `/entities/${tlz.openRepos[0].instance_id}/${repoOwner.id}`;
 	}

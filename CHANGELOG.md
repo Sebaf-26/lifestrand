@@ -5,6 +5,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 ## 2026-12-27
 
 ### Aggiunto
+- Il profilo si può modificare: nome, foto, paese dove si abita, data e luogo di nascita, con «Edit» nella pagina di ogni persona.
 - Allenamenti dell'app Salute dell'iPhone (corsa, camminata, bici, pesi…) con durata, distanza e calorie: si carica la sua esportazione dalla pagina Integrazioni. Di tutti gli altri dati sanitari non si conserva niente.
 - Spostamenti a piedi e con altri mezzi, ricavati dalle posizioni.
 - Immagini dei contatti e dei gruppi di WhatsApp, poche per notte.
@@ -19,6 +20,8 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Indirizzi e chiavi API si scrivono nella pagina Integrazioni e vengono provati prima di salvarli. Le variabili dello stack servono solo al primo avvio.
 
 ### Modificato
+- Il pulsante in alto si chiama «Import/Integrations», e la voce doppia «Integrations» non è più nel menu More.
+- Accanto alla foto, in alto, c'è il paese dove si abita invece del luogo di nascita.
 - Pagina Map: del percorso resta solo la linea, senza un segnaposto per ogni posizione, e si vede la giornata intera anche con molti punti. La mappa di calore si accende con «Heatmap».
 - L'app ora si chiama Lifestrand e ha un logo nuovo. Cartelle, variabili e container mantengono il nome di prima, così i dati restano dove sono.
 - La linea del tempo è orizzontale, un giorno alla volta e a tutto schermo: in alto la mappa larga con il percorso, sotto una linea unica che scorre in orizzontale per tutta la giornata, con l'ora di ogni cosa: foto, messaggi, musica, film, viaggi, passeggiate. Passandoci sopra si vede sulla mappa dov'era; cliccando si apre lì sotto.
@@ -40,6 +43,9 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Annullare un lavoro fermo bloccava il programma.
 - La ricerca per significato non partiva con Python 3.13.8 e il suo lavoro restava fermo allo 0% senza dire niente.
 - Richiedere un'importazione già in coda dava errore.
+
+### Rimosso
+- Le scritte «Development Preview» e «Discord» in fondo alle pagine.
 
 ## 2026-12-26
 

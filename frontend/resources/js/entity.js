@@ -36,6 +36,7 @@ async function entityPageMain() {
 	console.log("RESULT:", entities);
 
 	const ent = entities[0];
+	$('#edit-entity').entity = ent;
 	
 	$('#entity-id').innerText = ent.id;
 	// fork: the Items / Map tabs open the respective pages filtered by this entity
@@ -46,6 +47,10 @@ async function entityPageMain() {
 	$('#name').innerText = ent.name || "Unknown";
 
 	for (const attr of ent.attributes) {
+		if (attr.name == "home_place") {
+			$('#home-place').innerText = attr.value;
+			continue;
+		}
 		if (attr.name == "birth_date") {
 			$('#birth-date').innerText = DateTime.fromSeconds(Number(attr.value)).toLocaleString(DateTime.DATE_FULL);
 			continue;
@@ -222,4 +227,103 @@ on('click', '.attribute-value input[type=checkbox]', e => {
 		type: action,
 		name: value
 	});
+});
+
+
+///////////////////////////////////////////////////////////////////////////////
+// Edit (fork)
+
+// the form while it is open: the values it had, and the photo
+// (undefined: as it is, null: none, otherwise the new one)
+let entityForm = {};
+
+// what is in the form for the entity, as it was when it was opened
+function entityFormValues(ent) {
+	const value = name => ent.attributes?.find(attr => attr.name == name)?.value ?? "";
+	const birth = value("birth_date");
+	return {
+		name: ent.name || "",
+		home_place: value("home_place"),
+		birth_date: birth === "" ? "" : DateTime.fromSeconds(Number(birth)).toISODate() || "",
+		birth_place: value("birth_place"),
+		gender: value("gender")
+	};
+}
+
+on('show.bs.modal', '#modal-edit-entity', () => {
+	const ent = $('#edit-entity').entity;
+	const form = $('#modal-edit-entity form');
+	form.reset();
+	entityForm = { initial: entityFormValues(ent), picture: undefined };
+	for (const [name, value] of Object.entries(entityForm.initial)) {
+		$(`[name=${name}]`, form).value = value;
+	}
+	$('.edit-picture', form).innerHTML = avatar(true, ent, 'avatar-lg');
+	$('.remove-picture', form).classList.toggle('d-none', !ent.picture);
+});
+
+on('change', '#modal-edit-entity [name=picture]', async e => {
+	const file = e.target.files[0];
+	if (!file) return;
+	const form = $('#modal-edit-entity form');
+	try {
+		// a square is enough, and photos can be many megabytes
+		const img = await createImageBitmap(file);
+		const side = Math.min(img.width, img.height), size = Math.min(side, 512);
+		const canvas = document.createElement('canvas');
+		canvas.width = canvas.height = size;
+		canvas.getContext('2d').drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+		const url = canvas.toDataURL('image/jpeg', .9);
+		entityForm.picture = url.split(',')[1];
+		$('.edit-picture', form).innerHTML = `<span class="avatar avatar-lg" style="background-image: url('${url}')"></span>`;
+		$('.remove-picture', form).classList.remove('d-none');
+	} catch {
+		notify({ type: "danger", title: "This photo can't be opened", duration: 4000 });
+	}
+	e.target.value = ""; // so the same file can be chosen again
+});
+
+on('click', '#modal-edit-entity .remove-picture', () => {
+	const form = $('#modal-edit-entity form');
+	entityForm.picture = null;
+	$('.edit-picture', form).innerHTML = avatar(true, { ...$('#edit-entity').entity, picture: null }, 'avatar-lg');
+	$('.remove-picture', form).classList.add('d-none');
+});
+
+on('submit', '#modal-edit-entity form', async e => {
+	e.preventDefault();
+	const ent = $('#edit-entity').entity;
+	const form = $('#modal-edit-entity form');
+
+	const edit = { attributes: {} };
+	for (const [name, before] of Object.entries(entityForm.initial)) {
+		const value = $(`[name=${name}]`, form).value.trim();
+		if (value == before) continue;
+		if (name == "name") {
+			edit.name = value;
+		} else {
+			edit.attributes[name] = value;
+		}
+	}
+	if (entityForm.picture) {
+		edit.picture = entityForm.picture;
+	} else if (entityForm.picture === null) {
+		edit.remove_picture = true;
+	}
+
+	const button = $('[type=submit]', form);
+	button.disabled = true;
+	try {
+		await app.EditEntity(tlz.openRepos[0].instance_id, ent.id, edit);
+		bootstrap.Modal.getInstance('#modal-edit-entity').hide();
+		if (ent.id == tlz.openRepos[0].owner?.id) {
+			await updateRepoOwners(true);
+		}
+		await navigateSPA();
+	} catch (err) {
+		console.error("saving profile:", err);
+		notify({ type: "danger", title: "Not saved", message: err?.error?.message, duration: 5000 });
+	} finally {
+		button.disabled = false;
+	}
 });

@@ -177,6 +177,9 @@ const app = {
 	LoadRecentConversations(params) {
 		return post("/api/recent-conversations", params);
 	},
+	EditEntity(repo_id, entity_id, edit) {
+		return post("/api/edit-entity", { repo_id, entity_id, edit });
+	},
 	MergeEntities(repo_id, base_entity_id, other_entity_ids) {
 		return post("/api/merge-entities", { repo_id, base_entity_id, other_entity_ids });
 	},

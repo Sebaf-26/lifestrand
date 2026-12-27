@@ -137,6 +137,23 @@ func (app *App) registerCommands() {
 			Payload: ImportParameters{},
 			Help:    "Starts an import job.",
 		},
+		"integrations": {
+			Handler: app.server.handleIntegrations,
+			Method:  http.MethodGet,
+			Help:    "Reports the state of the connected apps (fork).",
+		},
+		"integrations-config": {
+			Handler: app.server.handleIntegrationsConfig,
+			Method:  http.MethodPost,
+			Payload: integrationsConfigPayload{},
+			Help:    "Saves the address and key of a connected app, or turns it on or off (fork).",
+		},
+		"integrations-sync": {
+			Handler: app.server.handleIntegrationsSync,
+			Method:  http.MethodPost,
+			Payload: integrationsSyncPayload{},
+			Help:    "Imports what is new from one connected app, or from all of them (fork).",
+		},
 		"item-classifications": {
 			Handler: app.server.handleItemClassifications,
 			Method:  http.MethodPost,

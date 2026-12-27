@@ -89,6 +89,7 @@
 		<script src="/resources/js/guide.js"></script>
 		<script src="/resources/js/import.js"></script>
 		<script src="/resources/js/input.js"></script>
+		<script src="/resources/js/integrations.js"></script>
 		<script src="/resources/js/item.js"></script>
 		<script src="/resources/js/items.js"></script>
 		<script src="/resources/js/job.js"></script>
@@ -209,8 +210,8 @@
 						</div>
 			
 						<!-- Import button -->
-						<div class="nav-item dropdown ms-4">
-							<a class="btn btn-outline-primary dropdown-toggle" data-bs-toggle="dropdown">
+						<div class="nav-item ms-4">
+							<a href="/integrations" class="btn btn-outline-primary">
 								<svg xmlns="http://www.w3.org/2000/svg" class="icon me-0" width="24" height="24"
 									viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none"
 									stroke-linecap="round" stroke-linejoin="round">
@@ -220,114 +221,6 @@
 								</svg>
 								<span class="d-none d-sm-inline-block">Import</span>
 							</a>
-							<div class="dropdown-menu dropdown-menu-end" data-bs-theme="light">
-								<a href="/guide" class="dropdown-item">
-									<div class="d-flex">
-										<svg xmlns="http://www.w3.org/2000/svg" class="icon dropdown-item-icon icon-tabler icon-tabler-list-check" width="24" height="24"
-											viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round"
-											stroke-linejoin="round">
-											<path stroke="none" d="M0 0h24v24H0z" fill="none" />
-											<path d="M3.5 5.5l1.5 1.5l2.5 -2.5" />
-											<path d="M3.5 11.5l1.5 1.5l2.5 -2.5" />
-											<path d="M3.5 17.5l1.5 1.5l2.5 -2.5" />
-											<path d="M11 6l9 0" />
-											<path d="M11 12l9 0" />
-											<path d="M11 18l9 0" />
-										</svg>
-										<div>
-											<h4 class="mb-1">Get your copies</h4>
-											<div class="text-secondary small">Steps for Google, Facebook, Apple and Instagram</div>
-										</div>
-									</div>
-								</a>
-								<a href="/import" class="dropdown-item">
-									<div class="d-flex">
-										<!-- <svg xmlns="http://www.w3.org/2000/svg"
-											class="icon dropdown-item-icon icon-tabler icon-tabler-file-import" width="24"
-											height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
-											fill="none" stroke-linecap="round" stroke-linejoin="round">
-											<path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-											<path d="M14 3v4a1 1 0 0 0 1 1h4"></path>
-											<path
-												d="M5 13v-8a2 2 0 0 1 2 -2h7l5 5v11a2 2 0 0 1 -2 2h-5.5m-9.5 -2h7m-3 -3l3 3l-3 3">
-											</path>
-										</svg> -->
-										<svg xmlns="http://www.w3.org/2000/svg" class="icon dropdown-item-icon icon-tabler icon-tabler-devices-pc" width="24" height="24"
-											viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round"
-											stroke-linejoin="round">
-											<path stroke="none" d="M0 0h24v24H0z" fill="none" />
-											<path d="M3 5h6v14h-6z" />
-											<path d="M12 9h10v7h-10z" />
-											<path d="M14 19h6" />
-											<path d="M17 16v3" />
-											<path d="M6 13v.01" />
-											<path d="M6 16v.01" />
-										</svg>
-										<div>
-											<h4 class="mb-1">Files on computer</h4>
-											<div class="text-secondary small">Import files or folders already on your computer</div>
-										</div>
-									</div>
-								</a>
-								<a href="/folder" class="dropdown-item">
-									<div class="d-flex">
-										<svg xmlns="http://www.w3.org/2000/svg" class="icon dropdown-item-icon icon-tabler icon-tabler-folder-heart" width="24" height="24"
-											viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round"
-											stroke-linejoin="round">
-											<path stroke="none" d="M0 0h24v24H0z" fill="none" />
-											<path d="M10.5 19h-5.5a2 2 0 0 1 -2 -2v-11a2 2 0 0 1 2 -2h4l3 3h7a2 2 0 0 1 2 2v2" />
-											<path d="M18 22l3.35 -3.284a2.143 2.143 0 0 0 .005 -3.071a2.242 2.242 0 0 0 -3.129 -.006l-.224 .22l-.223 -.22a2.242 2.242 0 0 0 -3.128 -.006a2.143 2.143 0 0 0 -.006 3.071l3.355 3.296z" />
-										</svg>
-										<div>
-											<h4 class="mb-1">Your own folder</h4>
-											<div class="text-secondary small">Add scanned photos, letters, home movies, and other things you have saved yourself</div>
-										</div>
-									</div>
-								</a>
-								<a class="dropdown-item disabled position-relative">
-									<div class="ribbon bg-secondary">WIP</div>
-									<div class="d-flex">
-										<!-- <svg xmlns="http://www.w3.org/2000/svg"
-											class="icon dropdown-item-icon icon-tabler icon-tabler-cloud-rain" width="24"
-											height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"
-											fill="none" stroke-linecap="round" stroke-linejoin="round">
-											<path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-											<path d="M7 18a4.6 4.4 0 0 1 0 -9a5 4.5 0 0 1 11 2h1a3.5 3.5 0 0 1 0 7"></path>
-											<path d="M11 13v2m0 3v2m4 -5v2m0 3v2"></path>
-										</svg> -->
-										<svg xmlns="http://www.w3.org/2000/svg" class="icon dropdown-item-icon icon-tabler icon-tabler-cloud-download" width="24" height="24"
-											viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round"
-											stroke-linejoin="round">
-											<path stroke="none" d="M0 0h24v24H0z" fill="none" />
-											<path d="M19 18a3.5 3.5 0 0 0 0 -7h-1a5 4.5 0 0 0 -11 -2a4.6 4.4 0 0 0 -2.1 8.4" />
-											<path d="M12 13l0 9" />
-											<path d="M9 19l3 3l3 -3" />
-										</svg>
-										<div>
-											<h4 class="mb-1">Online data</h4>
-											<div class="text-secondary small">Download from an online account or service</div>
-										</div>
-									</div>
-								</a>
-								<a class="dropdown-item disabled position-relative">
-									<div class="ribbon bg-secondary">WIP</div>
-									<div class="d-flex">
-										<svg xmlns="http://www.w3.org/2000/svg" class="icon dropdown-item-icon icon-tabler icon-tabler-forms" width="24" height="24" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
-											<path stroke="none" d="M0 0h24v24H0z" fill="none"></path>
-											<path d="M12 3a3 3 0 0 0 -3 3v12a3 3 0 0 0 3 3"></path>
-											<path d="M6 3a3 3 0 0 1 3 3v12a3 3 0 0 1 -3 3"></path>
-											<path d="M13 7h7a1 1 0 0 1 1 1v8a1 1 0 0 1 -1 1h-7"></path>
-											<path d="M5 7h-1a1 1 0 0 0 -1 1v8a1 1 0 0 0 1 1h1"></path>
-											<path d="M17 12h.01"></path>
-											<path d="M13 12h.01"></path>
-										</svg>
-										<div>
-											<h4 class="mb-0">Manual input</h4>
-											<div class="text-secondary small">Add new content manually</div>
-										</div>
-									</div>						
-								</a>
-							</div>
 						</div>
 			
 					</div>

@@ -145,16 +145,18 @@ func (tl *Timeline) storeJob(tx *sql.Tx, job Job) (uint64, time.Time, error) {
 	job.Hostname = &hostname
 
 	// first see if any job with the same hash is already queued; if so,
-	// no-op since this would be a duplicate
-	var count int
+	// use that one, since this would be a duplicate (it may have been left
+	// in the queue when the program stopped, so the caller can still start it)
+	var queuedID uint64
+	var queuedCreated int64
 	err = tx.QueryRowContext(tl.ctx,
-		`SELECT count() FROM jobs WHERE hash=? AND state=? LIMIT 1`,
-		job.Hash, JobQueued).Scan(&count)
-	if err != nil {
-		return 0, time.Time{}, fmt.Errorf("checking for duplicate job: %w", err)
+		`SELECT id, created FROM jobs WHERE hash=? AND state=? ORDER BY id LIMIT 1`,
+		job.Hash, JobQueued).Scan(&queuedID, &queuedCreated)
+	if err == nil {
+		return queuedID, time.UnixMilli(queuedCreated), nil
 	}
-	if count > 0 {
-		return 0, time.Time{}, nil
+	if !errors.Is(err, sql.ErrNoRows) {
+		return 0, time.Time{}, fmt.Errorf("checking for duplicate job: %w", err)
 	}
 
 	var start *int64

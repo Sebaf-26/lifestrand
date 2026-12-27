@@ -7,7 +7,16 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 ### Aggiunto
 - Immich senza copiare le foto: nell'archivio restano solo collegamenti agli originali.
 - Importazione dei voli di AirTrail e dei viaggi in treno di TrainTrail, con partenza e arrivo sulla mappa.
-- Sincronizzazione notturna da Dawarich, AirTrail, TrainTrail e Immich (servizio `sync` nel compose, spento finché non si scrivono le chiavi).
+- Sincronizzazione notturna da Dawarich, AirTrail, TrainTrail e Immich (servizio `sync` nel compose).
+- Pagina Integrazioni: mostra le app collegate, com'è andata l'ultima volta e un pulsante per sincronizzare subito.
+- Indirizzi e chiavi API si scrivono nella pagina Integrazioni e vengono provati prima di salvarli. Le variabili dello stack servono solo al primo avvio.
+
+### Modificato
+- Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
+
+### Corretto
+- Un'importazione interrotta da un aggiornamento dello stack restava ferma per sempre: ora riprende.
+- Richiedere un'importazione già in coda dava errore.
 
 ## 2026-12-26
 

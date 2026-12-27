@@ -1,0 +1,93 @@
+<title>Integrazioni</title>
+
+<div class="page-header d-print-none">
+	<div class="container-xl">
+		<div class="row g-2 align-items-center">
+			<div class="col">
+				<h2 class="page-title">Integrazioni</h2>
+				<div id="integrations-next" class="text-secondary mt-1"></div>
+			</div>
+			<div class="col-auto">
+				<button id="integrations-sync-all" class="btn btn-primary d-none">Sincronizza tutto</button>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="page-body">
+	<div class="container-xl">
+		<div id="integrations-message" class="text-secondary" role="status"></div>
+		<div id="integrations-list" class="row row-cards"></div>
+
+		<h2 class="mt-5 mb-3">Aggiungi a mano</h2>
+		<div class="row row-cards">
+			<div class="col-sm-6 col-lg-4">
+				<a href="/import" class="card card-link h-100">
+					<div class="card-body">
+						<h3 class="card-title mb-1">File e cartelle</h3>
+						<div class="text-secondary">WhatsApp, Spotify, calendari, Google, Instagram e Facebook</div>
+					</div>
+				</a>
+			</div>
+			<div class="col-sm-6 col-lg-4">
+				<a href="/folder" class="card card-link h-100">
+					<div class="card-body">
+						<h3 class="card-title mb-1">Una tua cartella</h3>
+						<div class="text-secondary">Foto scansionate, lettere, filmini</div>
+					</div>
+				</a>
+			</div>
+			<div class="col-sm-6 col-lg-4">
+				<a href="/guide" class="card card-link h-100">
+					<div class="card-body">
+						<h3 class="card-title mb-1">Come scaricare i tuoi dati</h3>
+						<div class="text-secondary">Google, Facebook, Apple e Instagram, passo per passo</div>
+					</div>
+				</a>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div id="modal-integration" class="modal modal-blur fade" tabindex="-1" role="dialog" aria-labelledby="integration-form-title" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered" role="document">
+		<form id="integration-form" class="modal-content" autocomplete="off">
+			<div class="modal-header">
+				<h5 class="modal-title" id="integration-form-title"></h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+			</div>
+			<div class="modal-body">
+				<label class="form-label" for="integration-url">Indirizzo</label>
+				<input type="text" id="integration-url" class="form-control mb-3" inputmode="url" required>
+				<label class="form-label" for="integration-key">Chiave API</label>
+				<input type="password" id="integration-key" class="form-control" autocomplete="new-password">
+				<p id="integration-error" class="text-danger mt-3 mb-0" role="alert"></p>
+			</div>
+			<div class="modal-footer">
+				<button type="button" class="btn me-auto" data-bs-dismiss="modal">Annulla</button>
+				<button type="submit" class="btn btn-primary">Salva</button>
+			</div>
+		</form>
+	</div>
+</div>
+
+<template id="tpl-integration">
+	<div class="col-sm-6 col-lg-3">
+		<div class="card h-100">
+			<div class="card-body d-flex flex-column">
+				<div class="d-flex align-items-center mb-3">
+					<span class="avatar avatar-sm me-2 bg-transparent shadow-none"></span>
+					<h3 class="card-title mb-0 me-auto integration-name"></h3>
+					<span class="badge integration-badge"></span>
+				</div>
+				<div class="integration-text"></div>
+				<div class="integration-when text-secondary small mb-3"></div>
+				<div class="btn-list mt-auto">
+					<button class="btn btn-sm integration-sync">Sincronizza ora</button>
+					<button class="btn btn-sm integration-configure" data-bs-toggle="modal" data-bs-target="#modal-integration">Configura</button>
+					<button class="btn btn-sm integration-toggle"></button>
+				</div>
+			</div>
+		</div>
+	</div>
+</template>

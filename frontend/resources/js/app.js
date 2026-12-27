@@ -108,6 +108,15 @@ const app = {
 	HandoffResult(repo_id, job_id) {
 		return post("/api/handoff-result", { repo_id, job_id });
 	},
+	Integrations() {
+		return get("/api/integrations");
+	},
+	IntegrationsConfig(config) {
+		return post("/api/integrations-config", config);
+	},
+	IntegrationsSync(name) {
+		return post("/api/integrations-sync", { name });
+	},
 	PersonalFolders(repo_id) {
 		return post("/api/personal-folders", { repo_id });
 	},

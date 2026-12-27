@@ -9,6 +9,8 @@ services:
     build:
       context: .
     container_name: timelinize
+    # fisso, altrimenti dopo un aggiornamento le importazioni interrotte non riprendono
+    hostname: timelinize
     restart: unless-stopped
     user: "0:0"
     cap_drop: [ALL]
@@ -20,6 +22,7 @@ services:
       HOME: /app
       # L'indirizzo con cui si apre la pagina: se non coincide, il server rifiuta le richieste.
       TLZ_ORIGIN: ${TIMELINIZE_INDIRIZZO:?Scrivi in Portainer con quale indirizzo apri la pagina, per esempio http://IP-DEL-SERVER:12002}
+      TLZ_SYNC_URL: http://sync:8080
     ports:
       - "${TIMELINIZE_PORTA:-12002}:12002"
     volumes:
@@ -38,8 +41,8 @@ services:
       retries: 3
       start_period: 20s
 
-  # Ogni notte prende le novità dalle altre app. Una fonte senza chiave resta spenta.
-  # Le chiavi si scrivono solo nelle variabili dello stack in Portainer.
+  # Ogni notte prende le novità dalle altre app. Indirizzi e chiavi si scrivono nella
+  # pagina Integrazioni di Timelinize e restano nella cartella "integrazioni".
   sync:
     build:
       context: ./sync
@@ -55,13 +58,14 @@ services:
       TZ: Europe/Rome
       TLZ_ORIGIN: ${TIMELINIZE_INDIRIZZO}
       SINCRONIZZA_ORA: ${SINCRONIZZA_ORA:-05:00}
+      # Facoltative, lette solo al primo avvio: poi vale quello che c'è nell'app.
       DAWARICH_URL: ${DAWARICH_URL:-}
       DAWARICH_API_KEY: ${DAWARICH_API_KEY:-}
       AIRTRAIL_URL: ${AIRTRAIL_URL:-}
       AIRTRAIL_API_KEY: ${AIRTRAIL_API_KEY:-}
       TRAINTRAIL_URL: ${TRAINTRAIL_URL:-}
       TRAINTRAIL_API_KEY: ${TRAINTRAIL_API_KEY:-}
-      # "si" per importare anche le foto nuove di Immich, senza copiarle
       SINCRONIZZA_IMMICH: ${SINCRONIZZA_IMMICH:-no}
     volumes:
       - ${TIMELINIZE_DATI:-/percorso/timelinize}/sincronizzati:/sync
+      - ${TIMELINIZE_DATI:-/percorso/timelinize}/integrazioni:/config

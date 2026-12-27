@@ -233,6 +233,58 @@ def viaggi(app, percorso, elenco):
     return giro
 
 
+VISIONE = ("id", "mediaType", "mediaTitle", "showTitle", "seasonNumber", "episodeNumber", "year", "artistName",
+           "albumName", "durationMs", "startedAt", "stoppedAt", "watched", "player")
+TRACEARR = "/api/v1/public/"
+
+
+def proprietario(utenti):
+    """L'id del proprietario del server multimediale: le visioni degli altri non si importano."""
+    trovati = {u["id"] for u in utenti if u.get("role") == "owner"}
+    return trovati.pop() if len(trovati) == 1 else None
+
+
+def tracearr(tl, stato, adesso):
+    if not conferma(tl, stato):
+        return ANCORA, stato["attesa"]["lavoro"]
+    c = configurazione()["tracearr"]
+    musica = bool(c.get("musica"))
+    if musica and not stato.get("musica"):
+        stato.pop("fino_a", None)  # accesa adesso: serve anche quella vecchia
+
+    def elenco(cosa, **parametri):
+        pagina = 1
+        while True:
+            q = urllib.parse.urlencode({"page": pagina, "pageSize": 100, **parametri})
+            risposta, _ = richiesta(c["url"] + TRACEARR + cosa + "?" + q, c["chiave"])
+            yield from risposta["data"]
+            if pagina * 100 >= risposta["meta"]["total"] or not risposta["data"]:
+                return
+            pagina += 1
+
+    io = proprietario(elenco("users"))
+    if not io:
+        raise RuntimeError("in Tracearr non c'è un proprietario unico")
+    da = {}
+    if stato.get("fino_a"):
+        da["startDate"] = (dt.datetime.fromisoformat(stato["fino_a"]) - SOVRAPPOSIZIONE).date().isoformat()
+    viste = {}
+    for tipo in ("movie", "episode", "live") + (("track",) if musica else ()):
+        minimo = 60_000 if tipo == "track" else 300_000  # quello aperto per sbaglio non conta
+        for v in elenco("history", mediaType=tipo, **da):
+            if v["user"]["id"] != io or v.get("profile") or v["state"] != "stopped":
+                continue
+            if v.get("watched") or (v.get("durationMs") or 0) >= minimo:
+                viste[v["id"]] = {k: v[k] for k in VISIONE if v.get(k) is not None}
+    stato["musica"] = musica
+    if not viste:
+        stato["fino_a"] = adesso.isoformat()
+        return "niente di nuovo", None
+    lavoro = tl.importa("tracearr", [scrivi("tracearr.json", {"plays": list(viste.values())})])
+    stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat()}
+    return "1 visione controllata" if len(viste) == 1 else f"{len(viste)} visioni controllate", lavoro
+
+
 def immich(tl, stato, adesso):
     if not conferma(tl, stato):
         return ANCORA, stato["attesa"]["lavoro"]
@@ -409,9 +461,12 @@ FONTI = {
     "dawarich": dawarich,
     "airtrail": viaggi("airtrail", "/api/flight/list", "flights"),
     "traintrail": viaggi("traintrail", "/api/journey/list", "journeys"),
+    "tracearr": tracearr,
     "immich": immich,
     "whatsapp": whatsapp,
 }
+# la scelta in più che hanno alcune app
+SCELTA = {"whatsapp": "gruppi", "tracearr": "musica"}
 
 
 def configurazione():
@@ -439,6 +494,7 @@ PROVE = {
     "dawarich": ("/api/v1/points?per_page=1&page=1&start_at=2020-01-01T00:00:00Z&end_at=2020-01-02T00:00:00Z", lambda r: isinstance(r, list)),
     "airtrail": ("/api/flight/list", lambda r: isinstance(r, dict) and "flights" in r),
     "traintrail": ("/api/journey/list", lambda r: isinstance(r, dict) and "journeys" in r),
+    "tracearr": (TRACEARR + "users?pageSize=100", lambda r: isinstance(r, dict) and isinstance(r.get("data"), list)),
     "whatsapp": ("/api/auth/validate", lambda r: isinstance(r, dict) and r.get("valid")),
 }
 
@@ -487,7 +543,10 @@ def configura(nome, dati):
     if nome == "whatsapp":
         if risposta.get("role") != "viewer":
             raise ValueError("Serve una chiave con ruolo viewer, che può solo leggere")
-        c[nome]["gruppi"] = bool(dati.get("gruppi"))
+    if nome == "tracearr" and not proprietario(risposta["data"]):
+        raise ValueError("In Tracearr non c'è un proprietario unico")
+    if nome in SCELTA:
+        c[nome][SCELTA[nome]] = bool(dati.get("scelta"))
     salva_configurazione(c)
 
 
@@ -581,7 +640,7 @@ class Pagina(BaseHTTPRequestHandler):
             "occupato": OCCUPATO.locked(),
             "corrente": CORRENTE["fonte"],
             "fonti": [{"nome": n, "attiva": attiva(n), "ultimo": risultati.get(n), "url": c.get(n, {}).get("url"),
-                       "chiave": bool(c.get(n, {}).get("chiave")), "gruppi": bool(c.get(n, {}).get("gruppi"))}
+                       "chiave": bool(c.get(n, {}).get("chiave")), "scelta": bool(c.get(n, {}).get(SCELTA.get(n)))}
                       for n in FONTI],
         })
 

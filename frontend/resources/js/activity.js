@@ -11,7 +11,7 @@ const activityKinds = {
 };
 
 const activitySources = {
-	geojson: "Dawarich", airtrail: "AirTrail", traintrail: "TrainTrail", immich: "Immich", whatsapp: "WhatsApp",
+	geojson: "Dawarich", airtrail: "AirTrail", traintrail: "TrainTrail", immich: "Immich", whatsapp: "WhatsApp", tracearr: "Tracearr",
 	personal_folder: "una tua cartella",
 };
 

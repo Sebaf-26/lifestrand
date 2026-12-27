@@ -82,13 +82,13 @@ type integrationsConfigPayload struct {
 	Name    string `json:"name"`
 	Enabled bool   `json:"enabled"`
 	URL     string `json:"url"`
-	Key     string `json:"key"` // if empty, the one already saved is kept
-	Groups  bool   `json:"groups"`
+	Key     string `json:"key"`    // if empty, the one already saved is kept
+	Option  bool   `json:"option"` // the additional choice that some apps have
 }
 
 func (s *server) handleIntegrationsConfig(w http.ResponseWriter, r *http.Request) error {
 	payload := r.Context().Value(ctxKeyPayload).(*integrationsConfigPayload)
-	reqBody, err := json.Marshal(map[string]any{"accesa": payload.Enabled, "url": payload.URL, "chiave": payload.Key, "gruppi": payload.Groups})
+	reqBody, err := json.Marshal(map[string]any{"accesa": payload.Enabled, "url": payload.URL, "chiave": payload.Key, "scelta": payload.Option})
 	if err != nil {
 		return err
 	}

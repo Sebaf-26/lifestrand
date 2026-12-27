@@ -11,6 +11,7 @@ const integrationInfo = {
 	tracearr: { title: "Tracearr", icon: "tracearr", url: "http://IP:3456", option: "Music too" },
 	immich: { title: "Immich", icon: "immich" },
 	proxmox: { title: "Proxmox", icon: "proxmox", url: "https://IP:8006", guide: true },
+	github: { title: "GitHub", icon: "github", url: "https://github.com", guide: true },
 	claude_code: { title: "Claude Code", icon: "claude", what: "Notes on the work done on your servers", guide: true },
 	apple_health: { title: "Apple Health", icon: "apple_health", upload: ".zip,.xml", what: "Workouts, from the export of the Health app" },
 	claude: { title: "Claude", icon: "claude", upload: ".zip,.json", what: "Your chats, from Settings → Privacy → Export data" },
@@ -280,6 +281,32 @@ const integrationGuides = {
 			},
 		},
 	],
+	github: [
+		{
+			title: "Create a key that can only read",
+			html: `<ol class="ps-3 mb-0">
+					<li><a href="https://github.com/settings/personal-access-tokens/new?name=Lifestrand&expires_in=none&contents=read" target="_blank" rel="noopener">Open this page on GitHub</a>, the rest is already filled in</li>
+					<li>In <strong>Repository access</strong> choose <strong>All repositories</strong>, or only the ones you want here</li>
+					<li>Press <strong>Generate token</strong>, twice</li>
+					<li>Copy the key</li>
+				</ol>`,
+			next: () => "",
+		},
+		{
+			title: "Paste the key",
+			html: `<label class="form-label" for="guide-key">Key</label>
+				<input type="password" id="guide-key" class="form-control" autocomplete="new-password" placeholder="github_pat_…">`,
+			button: "Connect",
+			async next() {
+				const key = $('#guide-key').value.trim();
+				if (!key) return "Paste the key";
+				const result = await app.IntegrationsConfig({ name: "github", enabled: true, key });
+				if (!result.saved) return result.reason;
+				app.IntegrationsSync("github").catch(() => {}); // otherwise it's done within an hour
+				return "";
+			},
+		},
+	],
 	claude_code: [
 		{
 			title: "Is there something to leave out?",
@@ -405,6 +432,6 @@ on('click', '.guide-copy', async event => {
 });
 
 on('click', '#guide-done', () => {
-	$('#modal-guide').addEventListener('hidden.bs.modal', () => navigateSPA("/homelab"), { once: true });
+	$('#modal-guide').addEventListener('hidden.bs.modal', () => navigateSPA(currentGuide.name == "github" ? "/github" : "/homelab"), { once: true });
 	$('#modal-guide [data-bs-dismiss]').click();
 });

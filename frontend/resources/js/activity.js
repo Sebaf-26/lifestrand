@@ -11,7 +11,7 @@ const activityKinds = {
 };
 
 const activitySources = {
-	geojson: "Dawarich", airtrail: "AirTrail", traintrail: "TrainTrail", immich: "Immich", whatsapp: "WhatsApp", tracearr: "Tracearr", apple_health: "Apple Health", claude: "Claude", chatgpt: "ChatGPT", proxmox: "Proxmox", claude_code: "Claude Code",
+	geojson: "Dawarich", airtrail: "AirTrail", traintrail: "TrainTrail", immich: "Immich", whatsapp: "WhatsApp", tracearr: "Tracearr", apple_health: "Apple Health", claude: "Claude", chatgpt: "ChatGPT", proxmox: "Proxmox", claude_code: "Claude Code", github_activity: "GitHub",
 	personal_folder: "a folder of yours",
 };
 

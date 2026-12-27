@@ -5,6 +5,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 ## 2026-12-27
 
 ### Aggiunto
+- Sezione «GitHub», separata da tutto il resto: commit, versioni e repository nuovi, giorno per giorno e dal primo repository in poi, con il filtro per repository. Dei fork compare solo quello che ci si è aggiunto. Si collega con una guida e una chiave in sola lettura: quelle che possono modificare il codice vengono rifiutate.
 - Sezione «Homelab»: cosa è cambiato sui propri server e perché, separata dalla giornata. «Changes» ha le modifiche (memoria, dischi, rete, versioni, container creati o eliminati) e le note sui lavori fatti con Claude Code; «Log» ha accensioni, riavvii e backup falliti.
 - Proxmox, in sola lettura: una chiave che potrebbe anche modificare qualcosa viene rifiutata.
 - Note di Claude Code: un piccolo programma per Mac manda ogni ora solo il riassunto finale dei lavori che hanno modificato un server di casa, mai le chat o i comandi. Si possono scegliere parole da lasciare fuori.
@@ -41,6 +42,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 
 ### Corretto
+- L'icona nella scheda del browser è quella di Lifestrand anche per chi aveva già aperto il sito con quella vecchia.
 - Il logo in alto non si rimpicciolisce più fino a sparire quando la finestra è stretta: sotto i 1160 px resta il simbolo, e il nome accanto alla foto compare solo dove c'è posto.
 - Le conversazioni di gruppo aperte da Conversations sono in ordine di tempo, con i messaggi più nuovi in fondo.
 - Pagina Map: i segnaposto delle foto a volte sparivano appena aperta la pagina, e le posizioni ricevute in chat finivano nel proprio percorso.

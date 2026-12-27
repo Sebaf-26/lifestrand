@@ -149,6 +149,8 @@ def conferma(tl, stato):
             stato.setdefault("chat", {}).update(attesa["chat"])
         if "mesi" in attesa:
             stato["mesi"] = attesa["mesi"]
+        if "repository" in attesa:
+            stato["repository"] = attesa["repository"]
     del stato["attesa"]
     return True
 
@@ -1112,6 +1114,118 @@ def proxmox(tl, stato, adesso):
     return ("Up to date", lavoro) if lavoro else (NIENTE, None)
 
 
+GITHUB = ENV("GITHUB_API", "https://api.github.com")
+
+
+def leggi_github(chiave, percorso, corpo=None):
+    try:
+        return richiesta(GITHUB + percorso, chiave, corpo, {"Accept": "application/vnd.github+json", "User-Agent": "Lifestrand"}, 60)[0]
+    except RuntimeError as e:
+        raise RuntimeError("GitHub doesn't accept the key: it may have expired" if "HTTP 401" in str(e) else str(e)) from None
+
+
+def pagine_github(chiave, percorso):
+    pagina, separa = 1, "&" if "?" in percorso else "?"
+    while True:
+        voci = leggi_github(chiave, f"{percorso}{separa}per_page=100&page={pagina}")
+        yield from voci
+        if len(voci) < 100:
+            return
+        pagina += 1
+
+
+def configura_github(chiave):
+    """Prova la chiave, e rifiuta quelle che possono modificare i repository."""
+    if not chiave.startswith("github_pat_"):
+        raise ValueError("This key is not of the right kind: it has to start with github_pat_")
+    try:
+        repository = [r for r in pagine_github(chiave, "/user/repos?affiliation=owner") if r.get("size") and not r.get("archived")]
+        if not repository:
+            raise ValueError("This key can't see any repository. Choose All repositories when creating it")
+        repository.sort(key=lambda r: not r["private"])
+        try:
+            # una richiesta vuota, che non può creare niente: chi può solo leggere viene fermato prima
+            leggi_github(chiave, f"/repos/{repository[0]['full_name']}/git/refs", {})
+            modifica = True
+        except RuntimeError as e:
+            if not re.search(r"HTTP (403|404|409|422)", str(e)):
+                raise
+            modifica = not re.search(r"HTTP (403|404)", str(e))
+        if modifica:
+            raise ValueError("This key could also make changes. Set Contents to Read-only")
+        try:
+            leggi_github(chiave, f"/repos/{repository[0]['full_name']}/commits?per_page=1")
+        except RuntimeError:
+            raise ValueError("This key can't read the commits. Add the Contents permission, Read-only") from None
+    except RuntimeError as e:
+        raise ValueError(str(e)) from None
+    except OSError:
+        raise ValueError("GitHub is not responding") from None
+    return {"url": GITHUB, "chiave": chiave}
+
+
+def momento(iso):
+    return int(dt.datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp())
+
+
+def github(tl, stato, adesso):
+    """Commit, versioni e repository nuovi. Solo dei propri: di un fork, solo quello che ci si è aggiunto."""
+    if not conferma(tl, stato):
+        return ANCORA, stato["attesa"]["lavoro"]
+    chiave = configurazione()["github"]["chiave"]
+    da = dt.datetime.fromisoformat(stato["fino_a"]) - SOVRAPPOSIZIONE if stato.get("fino_a") else None
+    conosciuti, righe = set(stato.get("repository", ())), []
+    repository = list(pagine_github(chiave, "/user/repos?affiliation=owner"))
+    # chi scrive nei propri repository, anche con un altro account: serve a riconoscersi nei fork
+    io = set(stato.get("autori", ())) | {r["owner"]["login"] for r in repository}
+
+    for r in sorted(repository, key=lambda r: r["fork"]):
+        nome, nuovo = r["full_name"], r["id"] not in conosciuti or not da
+
+        def riga(chi, quando, tipo, testo, url):
+            righe.append({"id": chi, "time": quando, "kind": tipo, "text": testo, "repository": r["name"], "url": url})
+
+        riga(f"repository-{r['id']}", momento(r["created_at"]), "repository", "Forked" if r["fork"] else "Created", r["html_url"])
+        if nuovo or not di_giorno() or momento(r["pushed_at"] or r["created_at"]) >= da.timestamp():
+            for v in pagine_github(chiave, f"/repos/{nome}/releases"):
+                if v.get("published_at"):
+                    riga(f"release-{v['id']}", momento(v["published_at"]), "release", v["tag_name"], v["html_url"])
+        if not nuovo and momento(r["pushed_at"] or r["created_at"]) < da.timestamp():
+            continue
+        percorso = f"/repos/{nome}/commits"
+        if r["fork"]:
+            percorso += "?since=" + r["created_at"]
+        elif not nuovo and di_giorno():
+            # la notte si rilegge tutto: un commit può essere pubblicato molto dopo che è stato fatto
+            percorso += "?since=" + da.strftime("%Y-%m-%dT%H:%M:%SZ")
+        try:
+            commit = list(pagine_github(chiave, percorso))
+        except RuntimeError as e:
+            if "HTTP 409" in str(e):
+                continue  # è ancora vuoto
+            raise
+        for c in commit:
+            autore, testo = c.get("author") or {}, c["commit"]["message"].strip()
+            if autore.get("type") == "Bot" or not testo or (r["fork"] and autore.get("login") not in io):
+                continue
+            if not r["fork"] and autore.get("login"):
+                io.add(autore["login"])
+            quando = c["commit"]["author"]["date"]
+            # non si usa il codice del commit, che cambia quando si riscrive la storia
+            chi = hashlib.sha256(f"{r['id']}\n{quando}\n{testo.splitlines()[0]}".encode()).hexdigest()[:32]
+            riga(chi, momento(quando), "commit", testo[:4000], c["html_url"])
+    stato["autori"] = sorted(io)
+    if not righe:
+        stato["fino_a"] = adesso.isoformat()
+        return NIENTE, None
+    lavoro = importa_novita(tl, stato, adesso, "github_activity", "github.json",
+                            {"github": "activity", "entries": sorted(righe, key=lambda x: (x["time"], x["id"]))})
+    if not lavoro:
+        return NIENTE, None
+    stato["attesa"]["repository"] = sorted(r["id"] for r in repository)
+    return "Up to date", lavoro
+
+
 def importa_note(file):
     """I riassunti dei lavori sul server, mandati dal Mac (vedi frontend/resources/mac/lifestrand-notes.py)."""
     try:
@@ -1158,9 +1272,10 @@ FONTI = {
     "immich": immich,
     "whatsapp": whatsapp,
     "proxmox": proxmox,
+    "github": github,
 }
 # si guardano anche di giorno, una volta all'ora: le foto arrivano dal backup notturno di Immich, WhatsApp va letto poco
-DI_GIORNO = ("dawarich", "airtrail", "traintrail", "tracearr", "proxmox")
+DI_GIORNO = ("dawarich", "airtrail", "traintrail", "tracearr", "proxmox", "github")
 ORE = range(7, 24)
 # la scelta in più che hanno alcune app
 SCELTA = {"whatsapp": "gruppi", "tracearr": "musica"}
@@ -1204,7 +1319,7 @@ def configura(nome, dati):
     if nome == "immich" or not accesa:
         c[nome] = {**vecchia, "accesa": accesa}
         return salva_configurazione(c)
-    url = str(dati.get("url") or "").strip().rstrip("/")
+    url = GITHUB if nome == "github" else str(dati.get("url") or "").strip().rstrip("/")
     chiave = str(dati.get("chiave") or "").strip()
     if url and "://" not in url:
         url = ("https://" if nome == "proxmox" else "http://") + url
@@ -1228,6 +1343,9 @@ def configura(nome, dati):
         if parti.scheme != "https":
             raise ValueError("The address of Proxmox starts with https://")
         c[nome] = {**configura_proxmox(url, chiave), "accesa": True}
+        return salva_configurazione(c)
+    if nome == "github":
+        c[nome] = {**configura_github(chiave), "accesa": True}
         return salva_configurazione(c)
     percorso, giusta = PROVE[nome]
     try:

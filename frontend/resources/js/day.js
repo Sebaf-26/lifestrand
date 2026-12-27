@@ -95,7 +95,7 @@ async function loadDay(date, moves = [], limit = 5000) {
 		strict_start_timestamp: true,
 		relations: [{ not: true, relation_label: "motion" }],
 	});
-	const things = (items || []).filter(item => item.timestamp && item.metadata?.Kind != 'thread' && item.metadata?.Type != 'homelab').map(dayThing);
+	const things = (items || []).filter(item => item.timestamp && item.metadata?.Kind != 'thread' && !['homelab', 'github'].includes(item.metadata?.Type)).map(dayThing);
 	// a workout or a train says it better
 	const said = things.filter(t => t.kind == "trip" || t.kind == "workout");
 	things.splice(0, things.length, ...dayAIChats(things, date));

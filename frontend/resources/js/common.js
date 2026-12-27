@@ -575,6 +575,9 @@ function moveMapInto(mapContainerElem) {
 					eval(mapContainerElem.getAttribute("tl-onload"));
 				} else if (typeof tlz.map.tl_containers.get(mapContainerElem) === 'function') {
 					tlz.map.tl_containers.get(mapContainerElem)();
+				} else if (mapData.results) {
+					// the map page was faster than this, and what it had drawn has just been cleared
+					window.renderMapData();
 				}
 			};
 

@@ -25,13 +25,6 @@ function addMapItemToCoordinate(mapItem) {
 	if (mapItem.item && !coordsToItems[mapItem.coordsStr].find(elem => elem.id == mapItem.item.id)) {
 		coordsToItems[mapItem.coordsStr].push(mapItem.item);
 	}
-	if (mapItem.adjacent) {
-		for (const adjacentItem of mapItem.adjacent) {
-			if (adjacentItem && !coordsToItems[mapItem.coordsStr].find(elem => elem.id == adjacentItem.id)) {
-				coordsToItems[mapItem.coordsStr].push(adjacentItem);
-			}
-		}
-	}
 }
 
 const popup = new mapboxgl.Popup({
@@ -44,10 +37,7 @@ const popup = new mapboxgl.Popup({
 async function loadAndRenderMapData() {
 	// like a synchronous forEach (waits for all async funcs to finish), see: https://stackoverflow.com/a/37576787/1048862
 	await Promise.all(tlz.openRepos.map(async repo => {
-		// asynchronously load and render the heatmap (query could be slow)
-		if (!mapData.heatmap) {
-			loadAndRenderHeatmap(repo);
-		}
+		showHeatmap();
 
 		const params = mapPageFilterParams(repo);
 		if ($('.date-input').datepicker.selectedDates.length == 0) {
@@ -76,7 +66,7 @@ async function loadAndRenderMapData() {
 		// them so we can compute actual timeframe bounds for step colors and legend;
 
 		// prepare map data: associate each coordinate with its information & color
-		let newMapData = { items: [], params: params, totalDistance: 0, totalTravelTime: 0 };
+		let newMapData = { items: [], path: [], params: params, totalDistance: 0, totalTravelTime: 0 };
 		for (let i = 0; i < results.items?.length; i++) {
 			const item = results.items[i];
 			
@@ -123,21 +113,29 @@ async function loadAndRenderMapData() {
 			// cover distance, OR we need multiple gradient stops on top of each other at
 			// points spanning time. I think it's better to just count time and distance
 			// traveled.
-			if (newMapData.items.length > 0) {
-				const prev = newMapData.items[newMapData.items.length-1];
-				
-				const base = newMapData.items.length == 0 ? (mapItem.timespan || mapItem.timestamp) : mapItem.timestamp;
-				const timeSincePrev = Math.abs(base.diff(prev.timespan || prev.timestamp).toFormat('s'));
+			// (a position in a message can be of anywhere, or of someone else: it's not part of the way)
+			const onPath = !["message", "email", "social"].includes(item.classification);
+			const prev = newMapData.path[newMapData.path.length-1];
+			if (onPath && prev) {
+				const timeSincePrev = Math.abs(mapItem.timestamp.diff(prev.timespan || prev.timestamp).toFormat('s'));
 				newMapData.totalTravelTime += timeSincePrev;
 				mapItem.travelTimeSoFar = newMapData.totalTravelTime;
 
 				const distanceFromPrev = haversineDistance(prev.coords, mapItem.coords);
 				newMapData.totalDistance += distanceFromPrev;
 				mapItem.distanceFromStart = newMapData.totalDistance;
+			} else {
+				mapItem.travelTimeSoFar = newMapData.totalTravelTime;
 			}
 
 			newMapData.items.push(mapItem);
+			if (onPath) {
+				newMapData.path.push(mapItem);
+			}
 		}
+
+		// where the line already tells the way, the dots of the locations would only cover it
+		const onlyLine = temporallyConsistent(params) && newMapData.totalDistance > .05;
 
 		for (let i = 0; i < newMapData.items.length; i++) {
 			const mapItem = newMapData.items[i];
@@ -161,13 +159,16 @@ async function loadAndRenderMapData() {
 			const maxHue = 360;
 			const endHue = 240;
 			const hueRange = startHue + (maxHue - endHue); // distance traveled from startHue to 0/360, then from 0/360 to endHue
-			const scaledProgress = (hueRange / newMapData.totalTravelTime) * mapItem.travelTimeSoFar
+			const scaledProgress = (hueRange / (newMapData.totalTravelTime || 1)) * mapItem.travelTimeSoFar
 			const unboundedHue = maxHue - scaledProgress + startHue;
 			const hue = unboundedHue % maxHue;
 			const color = `hsl(${hue}deg, 100%, 55%)`;
 			mapItem.color = color;
-			
-			makeMarker(repo, mapItem);
+			mapItem.markers = [];
+
+			if (!onlyLine || !isBasicLocation(mapItem.item)) {
+				makeMarker(repo, mapItem);
+			}
 		}
 
 		// update legend labels
@@ -182,6 +183,12 @@ async function loadAndRenderMapData() {
 	}));
 }
 
+// check if item is only a basic location point (not a cluster),
+// i.e. not an item of substance or interest
+function isBasicLocation(item) {
+	return item.classification == "location" && !item.metadata?.["Cluster size"];
+}
+
 function makeMarker(repo, mapItem) {
 	const item = mapItem.item;
 
@@ -189,22 +196,12 @@ function makeMarker(repo, mapItem) {
 		coordsToItems[mapItem.coordsStr] = [];
 	}
 	
-	// check if item is only a basic location point (not a cluster),
-	// i.e. not an item of substance or interest
-	const isBasicLocation = item.classification == "location" && !item.metadata?.["Cluster size"];
-
-	// a "map item" could have two markers: one for the basic
-	// location dot, another a balloon for adjacent item(s)
-	if (!mapItem.markers) {
-		mapItem.markers = [];
-	}
-
 	// collect the items from this mapItem, and flatten them into a list for the marker
 	addMapItemToCoordinate(mapItem);
 
 	// if item is only a location (and is not representing a cluster of points),
 	// it gets only a simple colored dot since there's no real substance
-	if (isBasicLocation && !mapItem?.adjacent?.length) {
+	if (isBasicLocation(item)) {
 		// if dot marker already exists, simply associate the mapItem with it and return
 		if (coordsToItems[mapItem.coordsStr].dotMarker) {
 			mapItem.markers.push(coordsToItems[mapItem.coordsStr].dotMarker);
@@ -240,8 +237,7 @@ function makeMarker(repo, mapItem) {
 	}
 
 	// show a "balloon" pin since the item is worthy of being clicked on
-	// (item has substance/content, or if it is a basic location, we know it
-	// has at least one adjacent/sidecar item to display)
+	// (item has substance/content)
 
 	// if the marker already exists, simply associate the marker with the mapItem and return
 	if (coordsToItems[mapItem.coordsStr].balloonMarker) {
@@ -251,12 +247,9 @@ function makeMarker(repo, mapItem) {
 
 	// the marker does not yet exist, so create it
 
-	const itemOfInterest = isBasicLocation ? mapItem.adjacent[0] : item; // TODO: marker may represent multiple geolocated items, but just choose one for an icon
-	const balloonColor = isBasicLocation ? 'rgb(190,190,190)' : mapItem.color;
-
 	const markerElem = cloneTemplate('#tpl-map-marker');
-	$('.pin', markerElem).style.fill = balloonColor;
-	$('.marker-icon', markerElem).innerHTML = tlz.itemClassIconAndLabel(itemOfInterest, true).icon;
+	$('.pin', markerElem).style.fill = mapItem.color;
+	$('.marker-icon', markerElem).innerHTML = tlz.itemClassIconAndLabel(item, true).icon;
 
 	coordsToItems[mapItem.coordsStr].balloonMarker = new mapboxgl.Marker({
 		element: markerElem,
@@ -347,7 +340,7 @@ async function renderMapData(newMapData) {
 	}
 
 	// only draw connecting lines if it makes sense to
-	if (temporallyConsistent(dataToRender.params) && dataToRender.items.length) {
+	if (temporallyConsistent(dataToRender.params) && dataToRender.path.length > 1) {
 		// connect markers with lines
 		// EXAMPLE: https://docs.mapbox.com/mapbox-gl-js/example/line-gradient/
 		const geojsonLines = {
@@ -357,7 +350,7 @@ async function renderMapData(newMapData) {
 					type: 'Feature',
 					properties: {},
 					geometry: {
-						coordinates: dataToRender.items.map(item => item.coords),
+						coordinates: dataToRender.path.map(item => item.coords),
 						type: 'LineString'
 					}
 				}
@@ -368,12 +361,16 @@ async function renderMapData(newMapData) {
 			features: []
 		};
 		
-		for (let i = 0; i < dataToRender.items.length; i++) {
-			const coords = [dataToRender.items[i].coords];
+		for (let i = 0; i < dataToRender.path.length; i++) {
+			const coords = [dataToRender.path[i].coords];
 			let duration;
-			if (i < dataToRender.items.length-1) {
-				coords.push(dataToRender.items[i+1].coords);
-				duration = betterToHuman(dataToRender.items[i+1].timestamp.diff(dataToRender.items[i].timestamp), { unitDisplay: 'narrow' }).replaceAll(',', '');
+			if (i < dataToRender.path.length-1) {
+				coords.push(dataToRender.path[i+1].coords);
+				// between points this close there is nothing to say
+				if (dataToRender.path[i+1].timestamp.diff(dataToRender.path[i].timestamp).as('minutes') < 5) {
+					continue;
+				}
+				duration = betterToHuman(dataToRender.path[i+1].timestamp.diff(dataToRender.path[i].timestamp), { unitDisplay: 'narrow' }).replaceAll(',', '');
 			}
 			geojsonSymbolLines.features.push({
 				type: 'Feature',
@@ -389,12 +386,15 @@ async function renderMapData(newMapData) {
 
 		const lineGradient = function () {
 			let arr = []; // (gradient stop, color) pairs
-			for (let i = 0; i < dataToRender.items.length; i++) {
+			// a few hundred colors are all that can be seen
+			const last = dataToRender.path.length - 1, step = Math.max(1, last / 300);
+			for (let n = 0; n <= Math.floor(last / step + 1e-9); n++) {
+				const i = Math.min(Math.round(n * step), last);
 				// We add a very small amount to ensure that items with equal distanceFromStart values still
 				// appear in a "strictly ascending order" as required for interpolation by the mapbox lib,
 				// even if we may very slightly overshoot 1.0.
-				const distanceProgress = Math.min((dataToRender.items[i].distanceFromStart / dataToRender.totalDistance) + i/1000000000, 100.0);
-				arr.push(distanceProgress, dataToRender.items[i].color);
+				const distanceProgress = Math.min((dataToRender.path[i].distanceFromStart / (dataToRender.totalDistance || 1)) + i/1000000000, 100.0);
+				arr.push(distanceProgress, dataToRender.path[i].color);
 			}
 			return arr;
 		}
@@ -457,6 +457,11 @@ async function renderMapData(newMapData) {
 		} else {
 			tlz.map.once('idle', addSourceAndLayer);
 		}
+	} else {
+		tlz.map.tl_removeLayer('route');
+		tlz.map.tl_removeLayer('symbols');
+		tlz.map.tl_removeSource('journey');
+		tlz.map.tl_removeSource('symbols-route');
 	}
 
 	// remove old markers, add new markers
@@ -494,78 +499,6 @@ async function renderMapData(newMapData) {
 	// replace the current map data with what is rendered
 	mapData.results = dataToRender;
 
-
-	if (newMapData) {
-		// show temporally-adjacent data - TODO: experimental! This is an attempt to show related items by temporal locality
-		let features = [];
-		await Promise.all(newMapData.items.map(async (dataPoint, idx) => {
-			// get timestamp of previous item and next item: the halfway point
-			// to either side determines our time range:
-			//
-			// [prev item]-----<min TS>-----[this item]-----<max TS>-----[next item]
-			let prevTs = newMapData.items?.[idx - 1]?.item.timestamp;
-			let nextTs = newMapData.items?.[idx + 1]?.item.timestamp;
-
-			// if we're at one end of the list, just use the current
-			// timestamp for the other side
-			prevTs = prevTs || dataPoint.item.timestamp;
-			nextTs = nextTs || dataPoint.item.timestamp;
-
-			const dt = DateTime.fromISO(dataPoint.item.timestamp, { setZone: true });
-
-			// as a last resort, choose an arbitrary span of time if that's all we can do;
-			// and convert to luxon DT values so we can split the differences...
-			let prevDT = prevTs ? DateTime.fromISO(prevTs, { setZone: true }) : dt.minus({ minutes: 30 });
-			let nextDT = nextTs ? DateTime.fromISO(nextTs, { setZone: true }) : dt.plus({ minutes: 30 });
-
-			// if location data is too far apart in time, arbitrarily cap the time span
-			prevDT = DateTime.max(prevDT, dt.minus({ hours: 12 }));
-			nextDT = DateTime.min(nextDT, dt.plus({ hours: 12 }));
-
-			// we're looking for the min and max timestamp for our search, which is
-			// halfway the time to either prev or next item
-			const itvlFullBefore = Interval.fromDateTimes(DateTime.min(prevDT, dt), DateTime.max(prevDT, dt));
-			const itvlFullAfter = Interval.fromDateTimes(DateTime.min(dt, nextDT), DateTime.max(dt, nextDT));
-			const minDT = itvlFullBefore.divideEqually(2)[1]?.start || dt;
-			const maxDT = itvlFullAfter.divideEqually(2)[0]?.end || dt;
-
-			const results = await app.SearchItems({
-				repo: tlz.openRepos[0].instance_id,
-				// TODO: we need a way to search for entity IDs involved regardless of how they're involved (entity_id, from_entity_id, to_entity_id...)
-				// entity_id: [dataPoint.item.entity.id],
-				// to_entity_id: [dataPoint.item.entity.id],
-				start_timestamp: minDT.toISO(),
-				end_timestamp: maxDT.toISO(),
-				no_location: true,
-				limit: 1 // TODO: what should this be?
-			});
-			dataPoint.adjacent = results.items;
-
-			if (!dataPoint.adjacent?.length) {
-				return;
-			}
-
-			// augment known item(s) with new adjacent items
-			addMapItemToCoordinate(dataPoint);
-
-			const moreDotElem = $('.more-dot', dataPoint.markers[0].getElement());
-			if (moreDotElem) {
-				// marker is a balloon pin with a dot we can simply show
-				moreDotElem.classList.remove('d-none');
-			} else {
-				// marker is just a location dot, so we can't really show a dot over a dot;
-				// instead, add a new gray balloon to this point
-				makeMarker(tlz.openRepos[0], dataPoint);
-
-				// show the new marker on the map
-				tlz.map.tl_addMarker(dataPoint.markers[dataPoint.markers.length-1]);
-			}
-
-		}));
-
-
-
-	}
 }
 
 
@@ -879,7 +812,7 @@ function mapPageFilterParams(repo) {
 		min_longitude: -180,
 		max_longitude: 180,
 		related: 1,
-		limit: 500, // TODO: ... paginate?
+		limit: 5000, // a whole day of locations; TODO: ... paginate?
 		flat: true,
 		relations: [
 			// don't show motion pictures / live photos, since they are not
@@ -1038,10 +971,24 @@ function loadAndRenderHeatmap(repo) {
 
 		app.SearchItems(params).then(results => {
 			mapData.heatmap = JSON.parse(results.geojson);
-			renderHeatmap();
+			showHeatmap();
 		});
 	});
 }
+
+// everywhere you have ever been: only when asked for
+function showHeatmap() {
+	if (!$('#toggle-heatmap')?.checked) {
+		tlz.map.tl_removeLayer('items-sample');
+		tlz.map.tl_removeSource('all-items');
+	} else if (mapData.heatmap) {
+		renderHeatmap();
+	} else {
+		tlz.openRepos.forEach(loadAndRenderHeatmap);
+	}
+}
+
+on('change', '#toggle-heatmap', showHeatmap);
 
 function renderHeatmap() {
 	const addSourceAndLayer = function() {
@@ -1136,7 +1083,7 @@ function renderHeatmap() {
 				// still be desired. So I just choose this middle ground for now.
 				'heatmap-opacity': .5
 			}
-		}, 'route');
+		}, tlz.map.getLayer('route') ? 'route' : undefined);
 	};
 	// source can't be added until style loads, apparently: https://stackoverflow.com/q/40557070 (and layer depends on source)
 	if (tlz.map.idle()) {

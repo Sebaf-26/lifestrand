@@ -423,7 +423,7 @@ function initMapSingleton() {
 
 		// changing the style obliterates layers
 		tlz.openRepos.forEach(repo => {
-			if (mapData.heatmap) {
+			if (mapData.heatmap && $('#toggle-heatmap')?.checked) {
 				renderHeatmap();
 			}
 			if (mapData.results) {

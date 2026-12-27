@@ -19,6 +19,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Indirizzi e chiavi API si scrivono nella pagina Integrazioni e vengono provati prima di salvarli. Le variabili dello stack servono solo al primo avvio.
 
 ### Modificato
+- Pagina Map: del percorso resta solo la linea, senza un segnaposto per ogni posizione, e si vede la giornata intera anche con molti punti. La mappa di calore si accende con «Heatmap».
 - L'app ora si chiama Lifestrand e ha un logo nuovo. Cartelle, variabili e container mantengono il nome di prima, così i dati restano dove sono.
 - La linea del tempo è orizzontale, un giorno alla volta e a tutto schermo: in alto la mappa larga con il percorso, sotto una linea unica che scorre in orizzontale per tutta la giornata, con l'ora di ogni cosa: foto, messaggi, musica, film, viaggi, passeggiate. Passandoci sopra si vede sulla mappa dov'era; cliccando si apre lì sotto.
 - I messaggi vicini nel tempo stanno in un solo riquadro con dentro le chat; quelli di WhatsApp hanno i suoi colori, anche in Conversations.
@@ -32,6 +33,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 
 ### Corretto
+- Pagina Map: i segnaposto delle foto a volte sparivano appena aperta la pagina, e le posizioni ricevute in chat finivano nel proprio percorso.
 - Le posizioni vecchie aggiunte in Dawarich in un secondo momento, come i percorsi degli allenamenti di Salute, non arrivavano mai: ora si riprendono i mesi in cui è cambiato qualcosa.
 - Aprendo una conversazione con delle foto la pagina poteva restare in caricamento per sempre.
 - Un'importazione interrotta da un aggiornamento dello stack restava ferma per sempre: ora riprende.

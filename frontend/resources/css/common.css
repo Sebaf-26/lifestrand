@@ -201,12 +201,13 @@ a parent div. this takes care of that by removing the >. */
 .navbar h1.navbar-brand {
 	position: relative;
 	overflow: hidden;
+	flex-shrink: 0;
 }
 
 
 
 /* when the menu needs all the room, the picture is enough */
-@media (min-width: 992px) and (max-width: 1199.98px) {
+@media (min-width: 992px) and (max-width: 1399.98px) {
 	.repo-owner {
 		display: none !important;
 	}
@@ -214,7 +215,24 @@ a parent div. this takes care of that by removing the >. */
 
 header .logo {
 	width: 140px;
+	max-width: none;
 	max-height: 1.5em;
+}
+
+/* and where not even the name of the app fits, its symbol is enough */
+@media (min-width: 992px) and (max-width: 1159.98px) {
+	header .logo {
+		width: 28px;
+		height: 28px;
+		max-height: none;
+		object-fit: cover;
+		object-position: left;
+	}
+
+	header.application-bar #navbar-menu .nav-link {
+		padding-left: .5rem;
+		padding-right: .5rem;
+	}
 }
 
 .logo-dark {

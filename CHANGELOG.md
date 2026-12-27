@@ -41,6 +41,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 
 ### Corretto
+- Il logo in alto non si rimpicciolisce più fino a sparire quando la finestra è stretta: sotto i 1160 px resta il simbolo, e il nome accanto alla foto compare solo dove c'è posto.
 - Le conversazioni di gruppo aperte da Conversations sono in ordine di tempo, con i messaggi più nuovi in fondo.
 - Pagina Map: i segnaposto delle foto a volte sparivano appena aperta la pagina, e le posizioni ricevute in chat finivano nel proprio percorso.
 - Le posizioni vecchie aggiunte in Dawarich in un secondo momento, come i percorsi degli allenamenti di Salute, non arrivavano mai: ora si riprendono i mesi in cui è cambiato qualcosa.

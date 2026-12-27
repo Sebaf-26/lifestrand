@@ -1906,6 +1906,16 @@ function miniDisplayMessages(items, options) {
 }
 
 
+// isAIChat tells the chats with Claude and ChatGPT (fork).
+function isAIChat(item) {
+	return ["claude", "chatgpt"].includes(item?.data_source_name);
+}
+
+// aiChatOf returns the chat that a message with Claude or ChatGPT is part of.
+function aiChatOf(item) {
+	return (item.related || []).find(r => r.label == "in_collection")?.to_item;
+}
+
 function renderMessageItem(item, options) {
 	function recipients(item) {
 		const sendersContainer = document.createElement('div');
@@ -1997,7 +2007,14 @@ function renderMessageItem(item, options) {
 		}
 	}
 
-	if (options?.withToRelations && item.related && !whatsApp) {
+	const ai = isAIChat(item);
+	if (ai) {
+		elem.classList.add('chat-ai');
+		$('.message-timestamp', elem).innerText = dt.toFormat(options?.sameDay ? "HH:mm" : "d LLL yyyy, HH:mm");
+		$('.message-avatar', elem).innerHTML = `<span class="avatar" style="background-image: url('/ds-image/${item.data_source_name}')"></span>`;
+	}
+
+	if (options?.withToRelations && item.related && !whatsApp && !ai) {
 		const toContainer = document.createElement('div');
 		toContainer.classList.add('d-flex');
 		toContainer.innerHTML = `
@@ -2010,7 +2027,13 @@ function renderMessageItem(item, options) {
 	}
 
 	if (item.data_text) {
-		$('.message-content', elem).innerText = item.data_text;
+		if (ai && item.data_type?.startsWith("text/markdown")) {
+			// pictures would be loaded from the sites they come from
+			$('.message-content', elem).innerHTML = DOMPurify.sanitize(marked.parse(item.data_text), { FORBID_TAGS: ['img', 'style', 'form', 'video', 'audio'], FORBID_ATTR: ['style'] });
+			$$('.message-content a', elem).forEach(a => { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+		} else {
+			$('.message-content', elem).innerText = item.data_text;
+		}
 	} else {
 		let mediaElem = itemContentElement(item, { thumbnail: true, noLazyLoading: options?.noLazyLoading });
 		mediaElem.classList.add("rounded");

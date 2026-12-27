@@ -1088,6 +1088,50 @@ This way, we only add space below a heading if a description is present.
 	margin-top: .25rem;
 }
 
+/* chats with Claude and ChatGPT: the questions in a bubble, the answers as a page */
+.chat-ai .message-data-source,
+.chat-ai .chat-bubble-title .message-sender,
+.chat-ai .row:has(.chat-bubble-me) .message-avatar {
+	display: none;
+}
+
+.chat-ai .message-avatar .avatar {
+	background-color: transparent;
+	box-shadow: none;
+	background-size: 24px;
+	background-repeat: no-repeat;
+	background-position: center;
+}
+
+.chat-ai .chat-bubble:not(.chat-bubble-me) {
+	padding-left: 0;
+	background: none;
+}
+
+.chat-ai .chat-bubble-me {
+	width: fit-content;
+	margin-left: auto;
+}
+
+.chat-ai .message-content {
+	overflow-wrap: anywhere;
+}
+
+.chat-ai .message-content pre {
+	white-space: pre;
+	overflow-x: auto;
+}
+
+.chat-ai .message-content table {
+	display: block;
+	overflow-x: auto;
+}
+
+.chat-ai .message-content :is(td, th) {
+	padding: 4px 10px;
+	border: 1px solid var(--tblr-border-color);
+}
+
 /* messages from WhatsApp look like they do there */
 .chat:has(.chat-whatsapp) {
 	border-radius: 12px;

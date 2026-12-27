@@ -5,6 +5,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 ## 2026-12-27
 
 ### Aggiunto
+- Le chat con Claude e ChatGPT: si carica lo zip della loro esportazione in Import/Integrations e ogni chat ha la sua bolla nella giornata. Si leggono e si cercano anche in Conversations. Caricando un'esportazione più nuova entrano solo i messaggi che mancano.
 - Il profilo si può modificare: nome, foto, paese dove si abita, data e luogo di nascita, con «Edit» nella pagina di ogni persona.
 - Allenamenti dell'app Salute dell'iPhone (corsa, camminata, bici, pesi…) con durata, distanza e calorie: si carica la sua esportazione dalla pagina Integrazioni. Di tutti gli altri dati sanitari non si conserva niente.
 - Spostamenti a piedi e con altri mezzi, ricavati dalle posizioni.
@@ -36,6 +37,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 
 ### Corretto
+- Le conversazioni di gruppo aperte da Conversations sono in ordine di tempo, con i messaggi più nuovi in fondo.
 - Pagina Map: i segnaposto delle foto a volte sparivano appena aperta la pagina, e le posizioni ricevute in chat finivano nel proprio percorso.
 - Le posizioni vecchie aggiunte in Dawarich in un secondo momento, come i percorsi degli allenamenti di Salute, non arrivavano mai: ora si riprendono i mesi in cui è cambiato qualcosa.
 - Aprendo una conversazione con delle foto la pagina poteva restare in caricamento per sempre.

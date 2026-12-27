@@ -23,6 +23,7 @@ import (
 
 	tlcmd "github.com/timelinize/timelinize/cmd"
 	// plug in data sources
+	_ "github.com/timelinize/timelinize/datasources/aichats"
 	_ "github.com/timelinize/timelinize/datasources/applecontacts"
 	_ "github.com/timelinize/timelinize/datasources/applehealth"
 	_ "github.com/timelinize/timelinize/datasources/applephotos"

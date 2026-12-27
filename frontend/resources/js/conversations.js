@@ -136,6 +136,11 @@ async function renderConversationsPage() {
 		return;
 	}
 
+	if (queryParam("app")) {
+		await renderAIChats(queryParam("app"));
+		return;
+	}
+
 	const singleConversation = $('#selected-entities-only').checked;
 
 	if (singleConversation) {
@@ -234,6 +239,14 @@ async function renderConversations() {
 		const avatars = entitiesWithAvatars.map((e)=>`<a href="/entities/${tlz.openRepos[0].instance_id}/${e.id}" title="${e.name || e.attributes[0].value}">${avatar(true, e, "avatar-sm avatar-rounded")}</a>`).join("");
 		$('.avatar-list', elem).innerHTML = avatars+more;
 
+		if (isAIChat(convo.messages[0])) {
+			// all the chats with it, instead of one that has everything
+			elem.classList.add('group-thread');
+			$('.card-link', elem).href = `/conversations?app=${convo.messages[0].data_source_name}`;
+			$('.card-title', elem).innerText = convo.messages[0].data_source_title || convo.messages[0].data_source_name;
+			$('.avatar-list', elem).innerHTML = `<img src="/ds-image/${convo.messages[0].data_source_name}" width="28" height="28" alt="">`;
+		}
+
 		// attach the conversation info to the card so we can fill out the filter when clicked
 		elem.conversation = convo;
 		
@@ -262,7 +275,7 @@ async function renderGroupThreads() {
 		console.error("loading group threads:", err);
 		return;
 	}
-	const threads = (results.items || []).filter(it => it.metadata?.Kind == 'thread');
+	const threads = (results.items || []).filter(it => it.metadata?.Kind == 'thread' && !isAIChat(it));
 	if (!threads.length) return;
 	const entityIDs = entitiesInvolved();
 	for (const thread of threads) {
@@ -283,11 +296,44 @@ async function renderGroupThreads() {
 	}
 }
 
+// renderAIChats lists the chats with Claude or ChatGPT, or those where something was said.
+async function renderAIChats(name) {
+	$('#convos-container').classList.remove('d-none');
+	$('#convo-container').classList.add('d-none');
+	$('#showing-info').classList.add('d-none');
+	$('#convos-container').replaceChildren();
+
+	const search = async more => {
+		const params = { data_source: [name], data_text: messageSubstring(), flat: true, limit: 1000, sort: "DESC", ...more };
+		commonFilterSearchParams(params);
+		delete params.entity_id;
+		return (await app.SearchItems(params)).items || [];
+	};
+	const chats = new Map((await search({ classification: ['collection'] })).map(chat => [chat.id, chat]));
+	if (messageSubstring()) {
+		for (const message of await search({ classification: ['message'], related: 1 })) {
+			const chat = aiChatOf(message);
+			if (chat && !chats.has(chat.id)) chats.set(chat.id, chat);
+		}
+	}
+	for (const chat of [...chats.values()].sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp))) {
+		const elem = cloneTemplate('#tpl-convo');
+		elem.classList.add('group-thread');
+		$('.card-link', elem).href = `/conversations?thread=${chat.id}`;
+		$('.card-title', elem).innerText = chat.data_text;
+		$('.convo-preview', elem).remove();
+		$('.convo-datetime', elem).innerText = DateTime.fromISO(chat.timestamp).toLocaleString(DateTime.DATETIME_MED);
+		$('.avatar-list', elem).innerHTML = `<img src="/ds-image/${name}" width="28" height="28" alt="">`;
+		$('#convos-container').append(elem);
+	}
+}
+
 async function renderSingleConversation() {
 	$('#convos-container').classList.add('d-none');
 	$('#showing-info').classList.add('d-none');
 	$('.page-title').classList.add('mb-4');
 	$('#convo-container .chat-bubbles').replaceChildren();
+	messages = [];
 
 	await renderConversationChunk();
 
@@ -374,7 +420,10 @@ async function renderConversationChunk(direction) {
 		// reverse the order returned by the DB in order to display them in the
 		// right sequence.
 		// TODO: make message order configurable
-		results.items.reverse();
+		// (a search already returns them in the order that was asked for)
+		if (!threadID) {
+			results.items.reverse();
+		}
 
 		// (only used on WebKit/Safari, until their Technology Preview ships to production)
 		// we are going to be adding content to the screen, but should preserve the

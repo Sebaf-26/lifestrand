@@ -9,6 +9,7 @@ finiscono mai nei log.
 import base64
 import datetime as dt
 import hashlib
+import io
 import json
 import mimetypes
 import os
@@ -714,18 +715,175 @@ def importa_salute(file):
     return "1 workout" if len(trovati) == 1 else f"{len(trovati)} workouts", lavoro
 
 
-def salute_da_sola(file):
-    """Come giro_da_solo: chi chiama deve già avere OCCUPATO."""
-    CORRENTE["fonte"] = SALUTE
+# le chat con Claude e ChatGPT: si carica lo zip dell'esportazione, e si tiene solo il testo
+def uno_alla_volta(f, pezzo=1 << 20):
+    """Gli elementi di un elenco JSON, senza tenerlo tutto in memoria: il file può essere enorme."""
+    leggi_uno, testo, inizio, fine = json.JSONDecoder().raw_decode, "", False, False
+    while True:
+        testo = testo.lstrip(" \t\r\n,") if inizio else testo.lstrip("\ufeff \t\r\n")
+        if testo and not inizio:
+            if testo[0] != "[":
+                raise ValueError("non è un elenco")
+            testo, inizio = testo[1:], True
+            continue
+        if inizio and testo[:1] == "]":
+            return
+        if testo:
+            try:
+                elemento, dove = leggi_uno(testo)
+            except ValueError:
+                if fine:
+                    raise
+            else:
+                yield elemento
+                testo = testo[dove:]
+                continue
+        elif fine:
+            raise ValueError("il file è interrotto")
+        # un elemento più lungo del previsto: si legge sempre di più, per non riprovare troppe volte
+        altro = f.read(max(pezzo, len(testo)))
+        fine = not altro
+        testo += altro
+
+
+def istante(v):
+    """I secondi dal 1970, da una data scritta in uno dei modi delle due app. None se non c'è."""
     try:
-        annota(SALUTE, True, *importa_salute(file))
+        if isinstance(v, str):
+            return dt.datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()
+        return v / 1000 if v > 1e11 else float(v) or None
+    except (TypeError, ValueError):
+        return None
+
+
+def ramo(nodi, foglia, padre):
+    """Le risposte rifatte restano nel file: vale solo la strada che porta all'ultimo messaggio."""
+    strada, visti = [], set()
+    while foglia in nodi and foglia not in visti:
+        visti.add(foglia)
+        strada.append(foglia)
+        foglia = nodi[foglia].get(padre)
+    return [nodi[n] for n in reversed(strada)]
+
+
+def chat_claude(c):
+    messaggi = c["chat_messages"]
+    if len(messaggi) > 1 and all(m.get("parent_message_uuid") and m.get("uuid") for m in messaggi):
+        ultimo = max(messaggi, key=lambda m: istante(m.get("created_at")) or 0)
+        messaggi = ramo({m["uuid"]: m for m in messaggi}, ultimo["uuid"], "parent_message_uuid")
+    puliti = []
+    for m in messaggi:
+        # il testo da solo comprende anche i ragionamenti e gli strumenti usati
+        parti = [p.get("text") or "" for p in m.get("content") or [] if isinstance(p, dict) and p.get("type") == "text"]
+        testo = "\n\n".join(p.strip() for p in parti if p.strip()) or ("" if m.get("content") else m.get("text") or "")
+        puliti.append((m.get("uuid"), m.get("sender") == "human", istante(m.get("created_at")), testo))
+    return c.get("uuid"), c.get("name"), istante(c.get("created_at")), puliti
+
+
+def chat_chatgpt(c):
+    nodi = c["mapping"]
+    foglia = c.get("current_node")
+    if foglia not in nodi:
+        foglia = max(nodi, key=lambda n: istante((nodi[n].get("message") or {}).get("create_time")) or 0, default=None)
+    puliti = []
+    for nodo in ramo(nodi, foglia, "parent"):
+        m = nodo.get("message") or {}
+        contenuto, chi = m.get("content") or {}, (m.get("author") or {}).get("role")
+        if (chi not in ("user", "assistant") or contenuto.get("content_type") not in ("text", "multimodal_text")
+                or m.get("recipient", "all") != "all" or (m.get("metadata") or {}).get("is_visually_hidden_from_conversation")):
+            continue
+        parti = [p if isinstance(p, str) else p.get("text") or "" if isinstance(p, dict) and p.get("content_type") == "audio_transcription" else ""
+                 for p in contenuto.get("parts") or []]
+        testo = "\n\n".join(p.strip() for p in parti if p.strip())
+        testo = re.sub("\ue200.*?\ue201|[\ue000-\uf8ff]", "", testo, flags=re.S)  # i rimandi alle fonti, che fuori da lì non si leggono
+        puliti.append((m.get("id") or nodo.get("id"), chi == "user", istante(m.get("create_time")), testo))
+    return c.get("conversation_id") or c.get("id"), c.get("title"), istante(c.get("create_time")), puliti
+
+
+CHAT = {"claude": ("Claude", "chat_messages", chat_claude), "chatgpt": ("ChatGPT", "mapping", chat_chatgpt)}
+
+
+def una_conversazione(leggi_chat, c):
+    chiave, titolo, inizio, messaggi = leggi_chat(c)
+    puliti, prima = [], inizio
+    for id_messaggio, mio, quando, testo in messaggi:
+        testo = testo.strip()
+        quando = quando or prima
+        if not testo or not id_messaggio or not quando:
+            continue
+        # sempre in ordine, anche quando un orario manca o è sbagliato
+        quando = max(quando, prima + .001) if puliti else quando
+        prima = quando
+        puliti.append({"id": id_messaggio, "from_me": mio, "timestamp": round(quando * 1000), "text": testo})
+    if not chiave or not puliti:
+        return None
+    titolo = " ".join((titolo or "").split()) or " ".join(puliti[0]["text"].split())[:80]
+    return {"id": chiave, "title": titolo, "messages": puliti}
+
+
+def importa_chat(app):
+    nome, segno, leggi_chat = CHAT[app]
+    sbagliato = RuntimeError(f"This is not a {nome} export")
+
+    def importa(file):
+        if zipfile.is_zipfile(file):
+            with zipfile.ZipFile(file) as z:
+                # quando sono tante, le conversazioni sono divise in più file
+                nomi = sorted(n for n in z.namelist() if re.search(r"(^|/)conversations(-\d+)?\.json$", n))
+                return raccogli([lambda n=n: z.open(n) for n in nomi])
+        return raccogli([lambda: open(file, "rb")])
+
+    def raccogli(da_aprire):
+        quante, viste, destinazione = 0, set(), os.path.join(USCITA, app + ".json")
+        try:
+            with open(destinazione + ".tmp", "w", encoding="utf-8") as uscita:
+                uscita.write('{"app":"%s","chats":[' % app)
+                for apri in da_aprire:
+                    with apri() as f:
+                        try:
+                            for c in uno_alla_volta(io.TextIOWrapper(f, encoding="utf-8")):
+                                if not isinstance(c, dict) or not isinstance(c.get(segno), (list, dict)):
+                                    raise sbagliato
+                                viste.add(1)
+                                chat = una_conversazione(leggi_chat, c)
+                                if chat:
+                                    uscita.write(("," if quante else "") + json.dumps(chat, ensure_ascii=False, separators=(",", ":")))
+                                    quante += 1
+                        except ValueError:
+                            raise RuntimeError("The file is damaged or incomplete") if viste else sbagliato from None
+                uscita.write("]}")
+            if not da_aprire:
+                raise sbagliato
+            if not quante:
+                return "No chats in this export", None
+            os.replace(destinazione + ".tmp", destinazione)
+        finally:
+            if os.path.exists(destinazione + ".tmp"):
+                os.remove(destinazione + ".tmp")
+        tl = Timelinize()
+        tl.apri()
+        lavoro = tl.importa(app, [f"{INGRESSO}/{app}.json"])
+        return "1 chat" if quante == 1 else f"{quante} chats", lavoro
+
+    return importa
+
+
+# le app che non si possono interrogare: si carica il file che esportano
+CARICATE = {SALUTE: importa_salute, **{app: importa_chat(app) for app in CHAT}}
+
+
+def carica_da_solo(nome, file):
+    """Come giro_da_solo: chi chiama deve già avere OCCUPATO."""
+    CORRENTE["fonte"] = nome
+    try:
+        annota(nome, True, *CARICATE[nome](file))
     except (RuntimeError, OSError) as e:
-        annota(SALUTE, False, str(e))
+        annota(nome, False, str(e))
     except (xml.etree.ElementTree.ParseError, zipfile.BadZipFile):
-        annota(SALUTE, False, "The file is damaged or incomplete")
+        annota(nome, False, "The file is damaged or incomplete")
     except Exception:
         traceback.print_exc()
-        annota(SALUTE, False, "Unexpected error, see the log")
+        annota(nome, False, "Unexpected error, see the log")
     finally:
         os.remove(file)
         CORRENTE["fonte"] = None
@@ -933,11 +1091,11 @@ class Pagina(BaseHTTPRequestHandler):
             "corrente": CORRENTE["fonte"],
             "fonti": [{"nome": n, "attiva": attiva(n), "ultimo": risultati.get(n), "url": c.get(n, {}).get("url"),
                        "chiave": bool(c.get(n, {}).get("chiave")), "scelta": bool(c.get(n, {}).get(SCELTA.get(n)))}
-                      for n in FONTI] + [{"nome": SALUTE, "attiva": SALUTE in risultati, "ultimo": risultati.get(SALUTE)}],
+                      for n in FONTI] + [{"nome": n, "attiva": n in risultati, "ultimo": risultati.get(n)} for n in CARICATE],
         })
 
-    def carica(self):
-        """Riceve l'esportazione dell'app Salute, che può essere molto grande."""
+    def carica(self, fonte):
+        """Riceve il file esportato da un'app, che può essere molto grande."""
         manca = int(self.headers.get("Content-Length") or 0)
         if manca <= 0:
             return self.rispondi(400, {})
@@ -945,7 +1103,7 @@ class Pagina(BaseHTTPRequestHandler):
             return self.rispondi(409, {})
         nome = None
         try:
-            with tempfile.NamedTemporaryFile(dir=USCITA, prefix=".salute-", delete=False) as f:
+            with tempfile.NamedTemporaryFile(dir=USCITA, prefix=".caricato-", delete=False) as f:
                 nome = f.name
                 while manca:
                     dati = self.rfile.read(min(manca, 1 << 20))
@@ -954,12 +1112,12 @@ class Pagina(BaseHTTPRequestHandler):
                     f.write(dati)
                     manca -= len(dati)
         except OSError as e:
-            log("apple_health:", e)
+            log(fonte + ":", e)
             if nome:
                 os.remove(nome)
             OCCUPATO.release()
             return self.rispondi(400, {})
-        threading.Thread(target=salute_da_sola, args=(nome,), daemon=True).start()
+        threading.Thread(target=carica_da_solo, args=(fonte, nome), daemon=True).start()
         self.rispondi(202, {})
 
     def configura(self, nome):
@@ -972,8 +1130,8 @@ class Pagina(BaseHTTPRequestHandler):
         self.rispondi(200, {})
 
     def do_POST(self):
-        if self.path == "/carica/" + SALUTE:
-            return self.carica()
+        if self.path.startswith("/carica/") and self.path.removeprefix("/carica/") in CARICATE:
+            return self.carica(self.path.removeprefix("/carica/"))
         if self.path.startswith("/config/") and self.path.removeprefix("/config/") in FONTI:
             return self.configura(self.path.removeprefix("/config/"))
         nome = self.path.removeprefix("/ora/") if self.path.startswith("/ora/") else None

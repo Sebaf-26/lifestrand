@@ -974,6 +974,10 @@ SELECT * FROM (
 				"data_source_name":    true,
 				"data":                true,
 			}
+			// unless the data source knows better: two chats can have the same title
+			if it.ID != "" && !it.Timestamp.IsZero() {
+				uniqueConstraints["timestamp"] = true
+			}
 		}
 
 		firstIter := true

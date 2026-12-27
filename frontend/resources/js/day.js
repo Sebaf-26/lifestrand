@@ -95,14 +95,33 @@ async function loadDay(date, moves = [], limit = 5000) {
 		strict_start_timestamp: true,
 		relations: [{ not: true, relation_label: "motion" }],
 	});
-	const things = (items || []).filter(item => item.timestamp).map(dayThing);
+	const things = (items || []).filter(item => item.timestamp && item.metadata?.Kind != 'thread').map(dayThing);
 	// a workout or a train says it better
 	const said = things.filter(t => t.kind == "trip" || t.kind == "workout");
+	things.splice(0, things.length, ...dayAIChats(things, date));
 	things.push(...moves.filter(m => !said.some(t => t.start < m.end && t.end > m.start)));
 	things.sort((a, b) => a.start - b.start);
 	// what began before midnight belongs to the day before, even if it ended today
 	const iso = date.toISODate();
 	return dayMoments(things).filter(moment => moment.start.toISODate() == iso);
+}
+
+// dayAIChats puts together the messages of each chat with Claude or ChatGPT: a chat is one
+// thing, where it began, even if it was taken up again later in the day.
+function dayAIChats(things, date) {
+	const chats = new Map(), iso = date.toISODate();
+	return things.filter(thing => {
+		if (thing.kind != "ai") return true;
+		if (thing.start.toISODate() != iso) return false;
+		const chat = chats.get(thing.key);
+		if (chat) {
+			chat.items.push(thing.item);
+			return false;
+		}
+		chats.set(thing.key, thing);
+		thing.items = [thing.item];
+		return true;
+	});
 }
 
 // dayThing tells what an item is, and what it goes together with in the same moment.
@@ -111,6 +130,9 @@ function dayThing(item) {
 	let kind = "other", key = "other " + item.id;
 	if (item.classification == "media") {
 		kind = key = "photos";
+	} else if (isAIChat(item)) {
+		kind = "ai";
+		key = `ai ${aiChatOf(item)?.id || item.id}`;
 	} else if (["message", "email", "social"].includes(item.classification)) {
 		kind = key = "messages";
 	} else if (item.classification == "event" && (type == "track" || meta.Track)) {
@@ -150,7 +172,7 @@ function dayCards(things) {
 	for (const thing of things) {
 		const card = cards.get(thing.key);
 		if (!card) {
-			cards.set(thing.key, { ...thing, items: thing.item ? [thing.item] : [] });
+			cards.set(thing.key, { ...thing, items: thing.items || (thing.item ? [thing.item] : []) });
 			continue;
 		}
 		card.items.push(thing.item);
@@ -233,6 +255,7 @@ function dayDescribe(card) {
 	switch (card.kind) {
 	case "photos":
 	case "messages":
+	case "ai":
 		return ["", ""]; // they can be seen
 	case "music": {
 		const song = daySong(item);
@@ -282,6 +305,16 @@ function dayImage(src, fallback) {
 
 const dayPhoto = item => dayImage(item.data_type?.startsWith("image/") || item.data_type?.startsWith("video/")
 	? itemImgSrc(item, true) : "", dayIcons.video);
+
+const dayAITitle = card => aiChatOf(card.items[0])?.data_text || "Chat";
+
+function dayAIIcon(card) {
+	const icon = new Image();
+	icon.className = 'day-ai-icon';
+	icon.src = `/ds-image/${card.items[0].data_source_name}`;
+	icon.alt = card.items[0].data_source_title || "";
+	return icon;
+}
 
 // dayArt returns the picture of a card.
 function dayArt(card) {
@@ -341,6 +374,32 @@ function dayArt(card) {
 				bubble.innerText = maxlenStr(dayChatLine(item), 120);
 				art.append(bubble);
 			}
+		}
+		break;
+	}
+	case "ai": {
+		const head = document.createElement('span'), title = document.createElement('span');
+		art.classList.add('day-ai-' + card.items[0].data_source_name);
+		head.className = 'day-chat';
+		title.className = 'day-ai-title';
+		title.innerText = dayAITitle(card);
+		head.append(dayAIIcon(card), title);
+		art.append(head);
+		const question = card.items.find(i => i.entity?.id == 1);
+		if (question) {
+			const bubble = document.createElement('span');
+			bubble.className = 'day-bubble day-bubble-me';
+			bubble.innerText = maxlenStr(question.data_text || "", 120);
+			art.append(bubble);
+		}
+		const answer = card.items.find(i => i.entity?.id != 1);
+		if (answer) {
+			const text = document.createElement('span');
+			text.className = 'day-ai-answer';
+			// only what is read, without the signs of its formatting
+			const page = new DOMParser().parseFromString(marked.parse((answer.data_text || "").slice(0, 600)), 'text/html');
+			text.innerText = maxlenStr(page.body.textContent.replace(/\s+/g, " ").trim(), 200);
+			art.append(text);
 		}
 		break;
 	}
@@ -419,6 +478,13 @@ function openDayCard(el, card) {
 			box.append(title, itemMiniDisplay(chat.items, { sameDay: true }).element);
 			detail.append(box);
 		}
+	} else if (card.kind == "ai") {
+		detail.className = 'day-detail day-detail-chats';
+		const box = document.createElement('section'), title = document.createElement('h3');
+		title.className = 'day-chat';
+		title.append(dayAIIcon(card), dayAITitle(card));
+		box.append(title, itemMiniDisplay(card.items, { sameDay: true }).element);
+		detail.append(box);
 	} else if (card.kind == "music" || card.kind == "video") {
 		detail.className = 'day-detail day-detail-list';
 		for (const item of card.items) {
@@ -621,7 +687,7 @@ async function showPastYears(date) {
 	const { items: first } = await daySearch({ classification: dayClasses, limit: 1, sort: "ASC" });
 	if (!first?.length) return;
 	const oldest = Math.max(dayTime(first[0]).year, date.year - 40);
-	const best = ["photos", "trip", "workout", "video", "messages", "music", "other"];
+	const best = ["photos", "trip", "workout", "video", "messages", "ai", "music", "other"];
 	for (let year = date.year - 1; year >= oldest; year--) {
 		const day = date.set({ year });
 		if (day.day != date.day) continue; // 29 February
@@ -637,7 +703,7 @@ async function showPastYears(date) {
 		title.className = 'day-name';
 		title.innerText = year;
 		text.className = 'day-more';
-		text.innerText = [...new Map(cards.map(c => [c.kind, c])).values()].slice(0, 2).map(c => dayDescribe(c)[0] || { photos: "Photos", messages: "Messages" }[c.kind]).filter(Boolean).join(", ");
+		text.innerText = [...new Map(cards.map(c => [c.kind, c])).values()].slice(0, 2).map(c => (c.kind == "ai" ? dayAITitle(c) : dayDescribe(c)[0]) || { photos: "Photos", messages: "Messages" }[c.kind]).filter(Boolean).join(", ");
 		el.append(dayArt(cards[0]), title, text);
 		$('#past-years').append(el);
 		$('#past-years-section').classList.remove('d-none');

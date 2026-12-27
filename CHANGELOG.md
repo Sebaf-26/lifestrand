@@ -19,6 +19,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Indirizzi e chiavi API si scrivono nella pagina Integrazioni e vengono provati prima di salvarli. Le variabili dello stack servono solo al primo avvio.
 
 ### Modificato
+- L'app ora si chiama Lifestrand e ha un logo nuovo. Cartelle, variabili e container mantengono il nome di prima, così i dati restano dove sono.
 - La linea del tempo è orizzontale, un giorno alla volta e a tutto schermo: in alto la mappa larga con il percorso, sotto una linea unica che scorre in orizzontale per tutta la giornata, con l'ora di ogni cosa: foto, messaggi, musica, film, viaggi, passeggiate. Passandoci sopra si vede sulla mappa dov'era; cliccando si apre lì sotto.
 - I messaggi vicini nel tempo stanno in un solo riquadro con dentro le chat; quelli di WhatsApp hanno i suoi colori, anche in Conversations.
 - Posizioni, viaggi, film e musica arrivano ogni ora dalle 7 alle 23, e un minuto dopo l'avvio: «Today» mostra davvero oggi. Foto e WhatsApp restano di notte.

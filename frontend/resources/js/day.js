@@ -530,18 +530,18 @@ async function loadDayPath(date) {
 		tlz.map.tl_addLayer({
 			id: 'day-path', type: 'line', source: 'day-path', slot: 'top',
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
-			paint: { 'line-color': '#0f6e56', 'line-width': 4, 'line-emissive-strength': 1 },
+			paint: { 'line-color': '#db2777', 'line-width': 4, 'line-emissive-strength': 1 },
 		});
 		// where the moment under the pointer was
 		tlz.map.tl_addSource('day-moment', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 		tlz.map.tl_addLayer({
 			id: 'day-moment', type: 'line', source: 'day-moment', slot: 'top',
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
-			paint: { 'line-color': '#e8590c', 'line-width': 7, 'line-emissive-strength': 1 },
+			paint: { 'line-color': '#7c3aed', 'line-width': 7, 'line-emissive-strength': 1 },
 		});
 		tlz.map.tl_addLayer({
 			id: 'day-moment-place', type: 'circle', source: 'day-moment', slot: 'top', filter: ['==', ['geometry-type'], 'Point'],
-			paint: { 'circle-color': '#e8590c', 'circle-radius': 9, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-emissive-strength': 1 },
+			paint: { 'circle-color': '#7c3aed', 'circle-radius': 9, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-emissive-strength': 1 },
 		});
 		const bounds = new mapboxgl.LngLatBounds();
 		line.forEach(point => bounds.extend(point));

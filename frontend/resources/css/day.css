@@ -71,7 +71,7 @@
 	width: 12px;
 	height: 12px;
 	border-radius: 50%;
-	background: #0f6e56;
+	background: #db2777;
 }
 
 /* above the lines of the cards that come before */
@@ -81,7 +81,7 @@
 
 .day-card:hover .day-when::after,
 .day-card[aria-expanded="true"] .day-when::after {
-	background: #e8590c;
+	background: #7c3aed;
 }
 
 .day-card-video {

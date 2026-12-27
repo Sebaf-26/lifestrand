@@ -5,7 +5,7 @@
 #   TIMELINIZE_DATI       la cartella dei dati, per esempio /percorso/timelinize
 #   IMMICH_UPLOAD         la cartella upload di Immich; senza Immich, una cartella vuota
 #
-# Timelinize non ha una password: chi raggiunge la porta vede tutto.
+# Lifestrand non ha una password: chi raggiunge la porta vede tutto.
 # Va tenuto nella rete di casa, non dietro un indirizzo pubblico.
 services:
   timelinize:

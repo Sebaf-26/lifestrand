@@ -84,9 +84,9 @@ class Timelinize:
     def apri(self):
         aperti, _ = richiesta(self.base + "open-repositories", intestazioni=self.testate)
         if not aperti:
-            raise RuntimeError("no timeline is open in Timelinize")
+            raise RuntimeError("no timeline is open in Lifestrand")
         if len(aperti) > 1:
-            raise RuntimeError("more than one timeline is open in Timelinize")
+            raise RuntimeError("more than one timeline is open in Lifestrand")
         self.archivio = aperti[0]["instance_id"]
 
     def importa(self, fonte, file, opzioni=None):
@@ -859,7 +859,7 @@ def giro(solo=None):
         tl.apri()
     except Exception as e:
         for nome in scelte:
-            annota(nome, False, f"Timelinize is not ready: {e}")
+            annota(nome, False, f"Lifestrand is not ready: {e}")
         return False
     # lo stato vale per un archivio: con uno nuovo si riparte dall'inizio
     stato = leggi(STATO)

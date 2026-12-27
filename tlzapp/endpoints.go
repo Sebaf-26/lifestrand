@@ -339,10 +339,10 @@ func (app *App) CommandLineHelp() string {
 
 	sb := new(strings.Builder)
 
-	sb.WriteString(`Timelinize is an application to curate your portion of the global digital record by organizing
+	sb.WriteString(`Lifestrand is an application to curate your portion of the global digital record by organizing
 your own data on your own computer.
 
-It consists of a server, command line client, and web client. Timelinize can be used via a web
+It consists of a server, command line client, and web client. Lifestrand can be used via a web
 page / GUI, command line (CLI), or HTTP JSON API. The CLI and API have symmetric commands
 (inputs and outputs).
 

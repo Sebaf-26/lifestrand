@@ -143,6 +143,8 @@ def conferma(tl, stato):
         stato["fino_a"] = attesa["fino_a"]
         if "chat" in attesa:
             stato.setdefault("chat", {}).update(attesa["chat"])
+        if "mesi" in attesa:
+            stato["mesi"] = attesa["mesi"]
     del stato["attesa"]
     return True
 
@@ -191,14 +193,6 @@ def dawarich(tl, stato, adesso):
     def pagina(**p):
         return richiesta(url + "?" + urllib.parse.urlencode({"order": "asc", **p}), chiave)
 
-    if stato.get("fino_a"):
-        inizio = dt.datetime.fromisoformat(stato["fino_a"]) - SOVRAPPOSIZIONE
-    else:
-        primo, _ = pagina(per_page=1, start_at="1990-01-01T00:00:00Z")
-        if not primo:
-            return "No points", None
-        inizio = dt.datetime.fromtimestamp(int(primo[0]["timestamp"]), UTC)
-
     def posizioni(da, a):
         punti, n = [], 1
         while True:
@@ -230,18 +224,28 @@ def dawarich(tl, stato, adesso):
         lavoro = importa_novita(tl, stato, adesso, "geojson", "dawarich-oggi.geojson", contenuto)
         return (f"{len(contenuto['features'])} points checked" if lavoro else NIENTE), lavoro
 
-    mese, totale, file = inizio.replace(day=1, hour=0, minute=0, second=0, microsecond=0), 0, []
+    # in Dawarich possono arrivare anche posizioni vecchie, come gli allenamenti di Salute:
+    # si riprendono i mesi in cui il numero dei punti è cambiato
+    inizio = dt.datetime.fromisoformat(stato["fino_a"]) - SOVRAPPOSIZIONE if stato.get("fino_a") else adesso
+    primo, _ = pagina(per_page=1, start_at="1990-01-01T00:00:00Z")
+    if not primo:
+        return "No points", None
+    mese = dt.datetime.fromtimestamp(int(primo[0]["timestamp"]), UTC).replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    totale, file, mesi = 0, [], {}
     while mese <= adesso:
-        fine = mese_dopo(mese)
-        contenuto = posizioni(mese, fine)
-        if contenuto["features"]:
-            file.append(scrivi(f"dawarich-{mese:%Y-%m}.geojson", contenuto))
-            totale += len(contenuto["features"])
+        fine, nome = mese_dopo(mese), f"{mese:%Y-%m}"
+        ci_sono, testate = pagina(per_page=1, start_at=mese.isoformat(), end_at=(fine - dt.timedelta(seconds=1)).isoformat())
+        mesi[nome] = int(testate.get("X-Total-Pages") or 1) if ci_sono else 0
+        if mesi[nome] and (fine > inizio or mesi[nome] != stato.get("mesi", {}).get(nome)):
+            contenuto = posizioni(mese, fine)
+            if contenuto["features"]:
+                file.append(scrivi(f"dawarich-{nome}.geojson", contenuto))
+                totale += len(contenuto["features"])
         mese = fine
-    lavoro = None
-    if file:
-        lavoro = tl.importa("geojson", file)
-        stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat()}
+    if not file:
+        return NIENTE, None
+    lavoro = tl.importa("geojson", file)
+    stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat(), "mesi": mesi}
     return f"{totale} points checked", lavoro
 
 

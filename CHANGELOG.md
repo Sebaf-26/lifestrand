@@ -31,6 +31,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 
 ### Corretto
+- Le posizioni vecchie aggiunte in Dawarich in un secondo momento, come i percorsi degli allenamenti di Salute, non arrivavano mai: ora si riprendono i mesi in cui è cambiato qualcosa.
 - Aprendo una conversazione con delle foto la pagina poteva restare in caricamento per sempre.
 - Un'importazione interrotta da un aggiornamento dello stack restava ferma per sempre: ora riprende.
 - Annullare un lavoro fermo bloccava il programma.

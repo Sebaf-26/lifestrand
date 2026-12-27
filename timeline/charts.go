@@ -175,11 +175,11 @@ func (tl *Timeline) chartRecentDaysItemCount(ctx context.Context, params url.Val
 	rows, err := tl.db.ReadPool.QueryContext(ctx, `
 		SELECT
 			strftime('%Y-%m-%d', date(min(timestamp/1000, unixepoch()), 'unixepoch')) AS date,
-			data_source_name,
+			data_source_title,
 			count()
 		FROM extended_items
 		WHERE timestamp > unixepoch()*1000 - ?
-		GROUP BY date, data_source_name
+		GROUP BY date, data_source_title
 		LIMIT 2000`, minTime)
 	if err != nil {
 		return nil, err
@@ -213,7 +213,7 @@ func (tl *Timeline) chartRecentDaysItemCount(ctx context.Context, params url.Val
 SELECT
 	date(timestamp/1000, 'unixepoch') as date,
 	strftime('%H', time(timestamp/1000, 'unixepoch')) as hour,
-	data_source_name,
+	data_source_title,
 	count()
 FROM extended_items
 -- WHERE timestamp > unixepoch((SELECT date(timestamp/1000, 'unixepoch') FROM items ORDER BY timestamp DESC LIMIT 1), '-30 days')*1000
@@ -249,7 +249,7 @@ func (tl *Timeline) chartDataSourceUsage(ctx context.Context) (any, error) {
 	// the future, since future items are outliers and throw off the whole chart.
 	rows, err := tl.db.ReadPool.QueryContext(ctx, `
 		SELECT
-			data_source_name,
+			data_source_title,
 			date(timestamp/1000, 'unixepoch') AS date,
 			CASE
 				WHEN time_offset THEN cast(strftime('%k', time(timestamp/1000, 'unixepoch', time_offset||' seconds')) AS INTEGER)
@@ -260,7 +260,7 @@ func (tl *Timeline) chartDataSourceUsage(ctx context.Context) (any, error) {
 		WHERE timestamp > unixepoch((SELECT date(min(timestamp/1000, unixepoch()), 'unixepoch') FROM items ORDER BY timestamp DESC LIMIT 1), '-730 days')*1000
 			AND timestamp <= unixepoch()*1000
 		GROUP BY strftime('%Y %W', date(timestamp/1000, 'unixepoch')), hour
-		ORDER BY data_source_name, timestamp
+		ORDER BY data_source_title, timestamp
 		LIMIT 2000`)
 	if err != nil {
 		return nil, err

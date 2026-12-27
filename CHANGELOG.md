@@ -14,6 +14,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 
 ### Modificato
 - WhatsApp si legge al massimo una volta ogni 12 ore, anche premendo più volte «Sincronizza ora»: poche chat per giro, con pause più lunghe, e ci si ferma subito se qualcosa non va.
+- I grafici mostrano i nomi delle app (Dawarich, AirTrail, Immich…) invece dei nomi interni come «geojson».
 - Il riquadro dei lavori ora si chiama Attività: dice in italiano cosa sta succedendo, da quale app, a che punto è e quanto manca, e permette di riprendere un'importazione che si è fermata.
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 

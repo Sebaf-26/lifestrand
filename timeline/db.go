@@ -282,7 +282,7 @@ func saveAllDataSources(ctx context.Context, db sqliteDB) error {
 	}
 
 	var query strings.Builder
-	query.WriteString(`INSERT OR IGNORE INTO "data_sources" ("name", "title", "description", "media", "media_type", "standard") VALUES`)
+	query.WriteString(`INSERT INTO "data_sources" ("name", "title", "description", "media", "media_type", "standard") VALUES`)
 
 	vals := make([]any, 0, len(dataSources))
 	var count int
@@ -326,6 +326,10 @@ func saveAllDataSources(ctx context.Context, db sqliteDB) error {
 		vals = append(vals, ds.Name, ds.Title, ds.Description, media, mediaType, true)
 		count++
 	}
+
+	// a data source may have been renamed since this timeline was created
+	query.WriteString(` ON CONFLICT ("name") DO UPDATE SET "title"=excluded."title", "description"=excluded."description"
+		WHERE "standard" AND ("title" IS NOT excluded."title" OR "description" IS NOT excluded."description")`)
 
 	_, err := db.WritePool.ExecContext(ctx, query.String(), vals...)
 	if err != nil {

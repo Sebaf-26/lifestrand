@@ -42,9 +42,9 @@ import (
 func init() {
 	err := timeline.RegisterDataSource(timeline.DataSource{
 		Name:            "geojson",
-		Title:           "GeoJSON",
+		Title:           "Dawarich",
 		Icon:            "geojson.svg",
-		Description:     "GeoJSON files containing a collection of points (including .json exports)",
+		Description:     "Locations from Dawarich, or any GeoJSON file containing a collection of points (including .json exports)",
 		NewOptions:      func() any { return new(Options) },
 		NewFileImporter: func() timeline.FileImporter { return new(FileImporter) },
 	})

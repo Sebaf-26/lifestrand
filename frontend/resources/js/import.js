@@ -671,7 +671,8 @@ async function dataSourceOptions(ds) {
 	}
 	if (ds.name == "immich") {
 		dsOpt = {
-			include_trashed: $('.immich-trashed', dsoptContainer).checked
+			include_trashed: $('.immich-trashed', dsoptContainer).checked,
+			link_originals: $('.immich-link', dsoptContainer).checked
 		};
 		const owner = $('.immich-owner', dsoptContainer).tomselect.getValue();
 		if (owner.length) {

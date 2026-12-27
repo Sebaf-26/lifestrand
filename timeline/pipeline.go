@@ -405,7 +405,7 @@ func (p *processor) downloadDataFile(it *Item, source io.Reader, destination *os
 
 	h := newHash()
 
-	dataFileSize, err := p.downloadAndHashDataFile(source, destination, h, path.Dir(it.dataFilePath))
+	dataFileSize, err := p.downloadAndHashDataFile(source, destination, h, path.Dir(it.dataFilePath), it.Content.LinkTarget)
 	if err != nil {
 		return err
 	}
@@ -583,9 +583,23 @@ func (p *processor) handleDuplicateItemDataFile(ctx context.Context, tx *sql.Tx,
 	return true, nil
 }
 
+// replaceWithSymlink atomically replaces the file at filename with a symbolic link to target.
+func replaceWithSymlink(filename, target string) error {
+	tmp := filename + ".link"
+	if err := os.Symlink(target, tmp); err != nil {
+		return err
+	}
+	if err := os.Rename(tmp, filename); err != nil {
+		_ = os.Remove(tmp)
+		return err
+	}
+	return nil
+}
+
 // downloadAndHashDataFile writes source to destination, hashing it along the way.
-// It returns the number of bytes copied.
-func (p *processor) downloadAndHashDataFile(source io.Reader, destination *os.File, h hash.Hash, destinationDir string) (int64, error) {
+// It returns the number of bytes copied. If linkTarget is set, the source is only hashed, and
+// destination is replaced by a symbolic link to linkTarget.
+func (p *processor) downloadAndHashDataFile(source io.Reader, destination *os.File, h hash.Hash, destinationDir, linkTarget string) (int64, error) {
 	// writing a data file consists of non-atomic steps: creating directory, writing the
 	// file, and cleaning up the file and its empty dir tree if the file was empty; and
 	// since data files are downloaded concurrently, we need to sync these steps, otherwise
@@ -605,6 +619,18 @@ func (p *processor) downloadAndHashDataFile(source io.Reader, destination *os.Fi
 	tr := io.TeeReader(source, h)
 
 	start := time.Now()
+
+	if linkTarget != "" {
+		n, err := io.Copy(io.Discard, tr)
+		if err == nil && n > 0 {
+			err = replaceWithSymlink(destination.Name(), linkTarget)
+		}
+		if err != nil {
+			_ = p.tl.deleteRepoFile(destination.Name())
+			return n, fmt.Errorf("linking to original file: %w", err)
+		}
+		return n, nil
+	}
 
 	n, err := io.Copy(destination, tr)
 	if err != nil {

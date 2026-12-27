@@ -21,7 +21,9 @@ import (
 	"io"
 	"io/fs"
 	"mime"
+	"os"
 	"path"
+	"path/filepath"
 	"sort"
 	"strconv"
 	"strings"
@@ -58,6 +60,15 @@ type Options struct {
 
 	// IncludeTrashed imports assets whose Immich deletedAt value is set.
 	IncludeTrashed bool `json:"include_trashed"`
+
+	// LinkOriginals keeps the original files where they are, and stores only
+	// symbolic links to them in the timeline. The Immich folder must remain
+	// available at the same path. Not possible when importing from an archive.
+	LinkOriginals bool `json:"link_originals"`
+
+	// UploadedSince skips assets added to Immich before this time, which avoids
+	// having to read the whole library again when importing regularly.
+	UploadedSince time.Time `json:"uploaded_since,omitzero"`
 }
 
 // Importer imports an offline Immich backup without modifying or contacting the
@@ -138,6 +149,10 @@ func (Importer) FileImport(ctx context.Context, entry timeline.DirEntry, params 
 			}
 		}
 		if _, isChild := livePhotoChildren[assetID]; isChild {
+			continue
+		}
+		if uploaded := parseTimestamp(database.assets[assetID].CreatedAt); !options.UploadedSince.IsZero() &&
+			!uploaded.IsZero() && uploaded.Before(options.UploadedSince) {
 			continue
 		}
 
@@ -225,6 +240,10 @@ func buildGraph(
 			},
 		},
 		Metadata: make(timeline.Metadata),
+	}
+
+	if options.LinkOriginals {
+		item.Content.LinkTarget = originalOnDisk(entry, resolvedPath)
 	}
 
 	// As with the Google Photos importer, embedded metadata is preferred when
@@ -484,6 +503,19 @@ func decompressedReader(file fs.File, filename string) (io.Reader, func() error,
 		return nil, nil, fmt.Errorf("opening compressed Immich database backup %s: %w", filename, err)
 	}
 	return gzipReader, gzipReader.Close, nil
+}
+
+// originalOnDisk returns the absolute path of the file on disk, or an
+// empty string if it isn't a regular file there (e.g. it's in an archive).
+func originalOnDisk(entry timeline.DirEntry, name string) string {
+	fullPath, err := filepath.Abs(filepath.Join(entry.FSRoot, filepath.FromSlash(name)))
+	if err != nil {
+		return ""
+	}
+	if info, err := os.Stat(fullPath); err != nil || !info.Mode().IsRegular() {
+		return ""
+	}
+	return fullPath
 }
 
 func importRoot(entry timeline.DirEntry, dumpPath string) string {

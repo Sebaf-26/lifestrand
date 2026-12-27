@@ -532,6 +532,12 @@ type ItemData struct {
 	// database is trimmed, and doesn't remember its character encoding.)
 	KeepAsFile bool `json:"keep_as_file,omitempty"`
 
+	// If set, the data is not copied into the timeline: the data file will be a
+	// symbolic link to this absolute path on disk. Data must still be set, and
+	// must read the same file, since it is used to compute the checksum. The
+	// original has to stay in place for the item's data to remain available.
+	LinkTarget string `json:"-"`
+
 	// A function that returns a way to read the item's data.
 	Data DataFunc `json:"-"`
 }

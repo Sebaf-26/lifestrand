@@ -2,6 +2,13 @@
 
 Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/timelinize/timelinize).
 
+## 2026-12-27
+
+### Aggiunto
+- Immich senza copiare le foto: nell'archivio restano solo collegamenti agli originali.
+- Importazione dei voli di AirTrail e dei viaggi in treno di TrainTrail, con partenza e arrivo sulla mappa.
+- Sincronizzazione notturna da Dawarich, AirTrail, TrainTrail e Immich (servizio `sync` nel compose, spento finché non si scrivono le chiavi).
+
 ## 2026-12-26
 
 ### Aggiunto

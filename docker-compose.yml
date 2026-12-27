@@ -29,6 +29,7 @@ services:
       - ${TIMELINIZE_DATI:-/percorso/timelinize}/local:/app/.local
       # Da qui si importa. Tutto in sola lettura: gli originali non vengono mai toccati.
       - ${TIMELINIZE_DATI:-/percorso/timelinize}/da-importare:/imports/da-importare:ro
+      - ${TIMELINIZE_DATI:-/percorso/timelinize}/sincronizzati:/imports/sincronizzati:ro
       - ${IMMICH_UPLOAD:-/percorso/immich/upload}:/imports/immich:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:12002/"]
@@ -36,3 +37,31 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  # Ogni notte prende le novità dalle altre app. Una fonte senza chiave resta spenta.
+  # Le chiavi si scrivono solo nelle variabili dello stack in Portainer.
+  sync:
+    build:
+      context: ./sync
+    container_name: timelinize-sync
+    restart: unless-stopped
+    depends_on: [timelinize]
+    init: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    environment:
+      TZ: Europe/Rome
+      TLZ_ORIGIN: ${TIMELINIZE_INDIRIZZO}
+      SINCRONIZZA_ORA: ${SINCRONIZZA_ORA:-05:00}
+      DAWARICH_URL: ${DAWARICH_URL:-}
+      DAWARICH_API_KEY: ${DAWARICH_API_KEY:-}
+      AIRTRAIL_URL: ${AIRTRAIL_URL:-}
+      AIRTRAIL_API_KEY: ${AIRTRAIL_API_KEY:-}
+      TRAINTRAIL_URL: ${TRAINTRAIL_URL:-}
+      TRAINTRAIL_API_KEY: ${TRAINTRAIL_API_KEY:-}
+      # "si" per importare anche le foto nuove di Immich, senza copiarle
+      SINCRONIZZA_IMMICH: ${SINCRONIZZA_IMMICH:-no}
+    volumes:
+      - ${TIMELINIZE_DATI:-/percorso/timelinize}/sincronizzati:/sync

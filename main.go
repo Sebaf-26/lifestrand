@@ -53,6 +53,7 @@ import (
 	_ "github.com/timelinize/timelinize/datasources/spotify"
 	_ "github.com/timelinize/timelinize/datasources/strava"
 	_ "github.com/timelinize/timelinize/datasources/telegram"
+	_ "github.com/timelinize/timelinize/datasources/trail"
 	_ "github.com/timelinize/timelinize/datasources/twitter"
 	_ "github.com/timelinize/timelinize/datasources/vcard"
 	_ "github.com/timelinize/timelinize/datasources/whatsapp"

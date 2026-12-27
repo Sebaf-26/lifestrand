@@ -34,7 +34,6 @@ const dayTime = item => DateTime.fromISO(item.timestamp, { setZone: !!(item.time
 const dayEnd = item => item.timespan ? DateTime.fromISO(item.timespan, { setZone: !!(item.time_offset || item.time_offset_origin) }) : dayTime(item);
 const dayClock = dt => dt.toFormat("HH:mm");
 const dayPeriod = ({ start, end }) => dayClock(start) + (end.diff(start, 'minutes').minutes >= 1 ? ` – ${dayClock(end)}` : "");
-const dayCount = (n, word) => `${n.toLocaleString('en')} ${word}${n == 1 ? "" : "s"}`;
 
 const dayPage = {
 	load() {
@@ -221,27 +220,28 @@ function daySong(item) {
 	return { artist, title: artist && text.startsWith(artist + " – ") ? text.slice(artist.length + 3) : text };
 }
 
-function dayMostly(names) {
+// dayMost returns the names that come up the most.
+function dayMost(names) {
 	const count = {};
 	names.filter(Boolean).forEach(n => count[n] = (count[n] || 0) + 1);
-	const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-	return top && (top[1] == names.length ? top[0] : top[1] > 1 ? `mostly ${top[0]}` : "");
+	return Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name]) => name).join(", ");
 }
 
 // dayDescribe returns the title and the smaller text of a card.
 function dayDescribe(card) {
 	const item = card.items[0], meta = item?.metadata || {}, n = card.items.length;
 	switch (card.kind) {
-	case "photos": {
-		const videos = card.items.filter(i => i.data_type?.startsWith("video/")).length;
-		return [[n - videos && dayCount(n - videos, "photo"), videos && dayCount(videos, "video")].filter(Boolean).join(", "), ""];
+	case "photos":
+	case "messages":
+		return ["", ""]; // they can be seen
+	case "music": {
+		const song = daySong(item);
+		return n == 1 ? [song.title, song.artist] : [dayMost(card.items.map(i => daySong(i).artist)), ""];
 	}
-	case "music":
-		return [dayCount(n, "song"), dayMostly(card.items.map(i => daySong(i).artist))];
 	case "video":
 		if (meta.Show) {
 			const number = meta.Season !== undefined && meta.Episode !== undefined ? `${meta.Season}x${String(meta.Episode).padStart(2, "0")}` : "";
-			return [meta.Show, n > 1 ? dayCount(n, "episode") : number];
+			return [meta.Show, n > 1 ? "" : number];
 		}
 		return [item.data_text || "", ""];
 	case "trip":
@@ -255,8 +255,6 @@ function dayDescribe(card) {
 	}
 	case "move":
 		return [card.walk ? "Walk" : "On the move", `${card.km.toLocaleString('en', { maximumFractionDigits: card.km < 10 ? 1 : 0 })} km`];
-	case "messages":
-		return [dayCount(n, "message"), ""];
 	default:
 		return [maxlenStr((item.data_text || item.filename || tlz.itemClassIconAndLabel(item)?.label || "").split("\n")[0], 80), item.data_source_title || ""];
 	}
@@ -321,10 +319,10 @@ function dayArt(card) {
 		art.innerHTML = card.walk ? dayIcons.walk : dayIcons.move;
 		break;
 	case "messages": {
-		const chats = dayChats(card.items), show = chats.length > 5 ? 4 : chats.length;
+		const chats = dayChats(card.items), show = Math.min(chats.length, 3);
 		art.classList.toggle('day-whatsapp', card.items.every(i => i.data_source_name == "whatsapp"));
 		for (const chat of chats.slice(0, show)) {
-			const last = chats.length == 1 ? 4 : chats.length == 2 ? 2 : 0;
+			const last = chats.length == 1 ? 3 : chats.length == 2 ? 1 : 0;
 			const row = document.createElement('span'), text = document.createElement('span');
 			const name = document.createElement('span'), line = document.createElement('span');
 			row.className = 'day-chat';
@@ -343,12 +341,6 @@ function dayArt(card) {
 				bubble.innerText = maxlenStr(dayChatLine(item), 120);
 				art.append(bubble);
 			}
-		}
-		if (chats.length > show) {
-			const more = document.createElement('span');
-			more.className = 'day-more';
-			more.innerText = `${chats.length - show} more`;
-			art.append(more);
 		}
 		break;
 	}
@@ -370,15 +362,21 @@ function dayCardElement(card) {
 	el.setAttribute('aria-controls', 'day-detail');
 	const text = document.createElement('span');
 	text.className = 'day-text';
-	const time = document.createElement('span'), name = document.createElement('span'), more = document.createElement('span');
-	time.className = 'day-time';
-	time.innerText = dayPeriod(card);
+	const when = document.createElement('span'), name = document.createElement('span'), more = document.createElement('span');
+	when.className = 'day-when';
+	when.innerText = dayClock(card.start);
 	name.className = 'day-name';
 	name.innerText = title;
 	more.className = 'day-more';
 	more.innerText = detail || "";
-	text.append(time, name, more);
-	el.append(dayArt(card), text);
+	text.append(name, more);
+	el.append(when, dayArt(card), ...(title ? [text] : []));
+	if (card.kind == "photos") {
+		el.setAttribute('aria-label', `Photos, ${dayClock(card.start)}`);
+	}
+	el.addEventListener('pointerenter', () => showDayMoment(card));
+	el.addEventListener('focusin', () => showDayMoment(card));
+	el.addEventListener('pointerleave', () => showDayMoment(null));
 	if (card.kind == "photos") {
 		el.style.setProperty('--wide', card.items.length >= 5 ? 2.1 : card.items.length >= 3 ? 1.7 : card.items.length == 2 ? 1.5 : 1.25);
 	}
@@ -390,28 +388,21 @@ function dayCardElement(card) {
 	return el;
 }
 
-function dayMomentElement(moment) {
-	const el = document.createElement('section'), time = document.createElement('h3'), cards = document.createElement('div');
-	el.className = 'day-moment';
-	time.className = 'day-moment-time';
-	time.innerText = dayPeriod(moment);
-	cards.className = 'day-cards';
-	cards.append(...dayCards(moment.things).map(dayCardElement));
-	el.append(time, cards);
-	el.addEventListener('pointerenter', () => showDayMoment(moment));
-	el.addEventListener('focusin', () => showDayMoment(moment));
-	el.addEventListener('pointerleave', () => showDayMoment(null));
-	return el;
-}
-
 function openDayCard(el, card) {
 	const detail = $('#day-detail');
 	const close = el.getAttribute('aria-expanded') == 'true';
 	$$('.day-card[aria-expanded="true"]').forEach(other => other.setAttribute('aria-expanded', 'false'));
 	detail.replaceChildren();
-	detail.classList.toggle('d-none', close);
+	detail.classList.add('d-none');
+	$('#day-track').append(detail);
 	if (close) return;
 	el.setAttribute('aria-expanded', 'true');
+	// it opens below the row of what was clicked
+	let last = el;
+	while (last.nextElementSibling?.classList.contains('day-card') && last.nextElementSibling.offsetTop == el.offsetTop) {
+		last = last.nextElementSibling;
+	}
+	last.after(detail);
 
 	const link = item => {
 		const a = document.createElement('a');
@@ -566,7 +557,7 @@ async function loadDayPath(date) {
 	return { km, moves, points, element };
 }
 
-// showDayMoment marks on the map where a moment was (or nothing).
+// showDayMoment marks on the map where something was (or nothing).
 function showDayMoment(moment) {
 	const source = tlz.map?.getSource('day-moment');
 	if (!source || !dayPoints.length || !$('#day-map')) return;
@@ -603,9 +594,8 @@ async function showDay(date) {
 	$('#day-map').replaceChildren(...(path?.element ? [path.element] : []));
 	$('#day-map').classList.toggle('d-none', !path?.element);
 	$('#day-km').innerText = path?.km ? `${Math.round(path.km).toLocaleString('en')} km` : "";
-	$('#day-track').replaceChildren(...moments.map(dayMomentElement));
+	$('#day-track').replaceChildren(...moments.flatMap(moment => dayCards(moment.things)).map(dayCardElement), $('#day-detail'));
 	$('#day-track').classList.remove('day-loading');
-	$('#day-track').scrollLeft = 0;
 	$('#day-track').classList.toggle('d-none', !moments.length);
 	$('#day-empty').classList.toggle('d-none', moments.length > 0 || !!path?.element);
 }
@@ -653,7 +643,7 @@ async function showPastYears(date) {
 		title.className = 'day-name';
 		title.innerText = year;
 		text.className = 'day-more';
-		text.innerText = [...new Map(cards.map(c => [c.kind, c])).values()].slice(0, 2).map(c => dayDescribe(c)[0]).join(", ");
+		text.innerText = [...new Map(cards.map(c => [c.kind, c])).values()].slice(0, 2).map(c => dayDescribe(c)[0] || { photos: "Photos", messages: "Messages" }[c.kind]).filter(Boolean).join(", ");
 		el.append(dayArt(cards[0]), title, text);
 		$('#past-years').append(el);
 		$('#past-years-section').classList.remove('d-none');

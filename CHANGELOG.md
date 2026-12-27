@@ -19,8 +19,8 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Indirizzi e chiavi API si scrivono nella pagina Integrazioni e vengono provati prima di salvarli. Le variabili dello stack servono solo al primo avvio.
 
 ### Modificato
-- La linea del tempo è orizzontale, un giorno alla volta e a tutto schermo: in alto la mappa larga con il percorso, sotto la giornata divisa in momenti. Ogni momento mette insieme, in ordine, quello che è successo: foto, messaggi, musica, film, viaggi, passeggiate. Passandoci sopra si vede sulla mappa dov'era.
-- I messaggi di un momento stanno in un solo riquadro con dentro le chat; quelli di WhatsApp hanno i suoi colori, anche in Conversations.
+- La linea del tempo è orizzontale, un giorno alla volta e a tutto schermo: in alto la mappa larga con il percorso, sotto una linea unica che va a capo, senza scorrere di lato, con l'ora di ogni cosa: foto, messaggi, musica, film, viaggi, passeggiate. Passandoci sopra si vede sulla mappa dov'era; cliccando si apre lì sotto.
+- I messaggi vicini nel tempo stanno in un solo riquadro con dentro le chat; quelli di WhatsApp hanno i suoi colori, anche in Conversations.
 - Posizioni, viaggi, film e musica arrivano ogni ora dalle 7 alle 23, e un minuto dopo l'avvio: «Today» mostra davvero oggi. Foto e WhatsApp restano di notte.
 - Menu più corto (Today, Timeline, Map, Photos, People, Conversations, More). La vecchia pagina iniziale è in More → Statistics.
 - Le pagine Integrazioni e Attività e i messaggi della sincronizzazione sono in inglese, come il resto dell'app.

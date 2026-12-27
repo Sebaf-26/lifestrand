@@ -1,7 +1,7 @@
 // A day read from left to right (the Today and Timeline pages).
 
-const daySessionGap = 30;  // minutes without music (or episodes) after which a new session begins
-const dayPhotoGap = 60;    // the same, for photos
+const dayMomentGap = 30;   // minutes with nothing after which a new moment begins
+const dayMomentLong = 180; // minutes after which a moment is divided, if there is a shorter pause to do it
 const dayMargin = 6;       // hours around the day, to see whole the sessions that go past midnight
 const dayMaxPoints = 2000; // of the path on the map
 const dayClasses = ["media", "event", "collection", "message", "email", "social", "note", "document", "bookmark", "page_view"];
@@ -12,37 +12,56 @@ const dayIcons = {
 	music: dayIcon('<path d="M3 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /><path d="M13 17a3 3 0 1 0 6 0a3 3 0 0 0 -6 0" /><path d="M9 17v-13h10v13" /><path d="M9 8h10" />'),
 	video: dayIcon('<path d="M4 6a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2l0 -12" /><path d="M8 4l0 16" /><path d="M16 4l0 16" /><path d="M4 8l4 0" /><path d="M4 16l4 0" /><path d="M4 12l16 0" /><path d="M16 8l4 0" /><path d="M16 16l4 0" />'),
 	message: dayIcon('<path d="M21 14l-3 -3h-7a1 1 0 0 1 -1 -1v-6a1 1 0 0 1 1 -1h9a1 1 0 0 1 1 1v10" /><path d="M14 15v2a1 1 0 0 1 -1 1h-7l-3 3v-10a1 1 0 0 1 1 -1h2" />'),
+	run: dayIcon('<path d="M12 4a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" /><path d="M4 17l5 1l.75 -1.5" /><path d="M15 21v-4l-4 -3l1 -6" /><path d="M7 12v-3l5 -1l3 3l3 1" />'),
+	walk: dayIcon('<path d="M12 4a1 1 0 1 0 2 0a1 1 0 0 0 -2 0" /><path d="M7 21l3 -4" /><path d="M16 21l-2 -4l-3 -3l1 -6" /><path d="M6 12l2 -3l4 -1l3 3l3 1" />'),
+	bike: dayIcon('<path d="M2 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /><path d="M16 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /><path d="M12 19v-4l-3 -3l5 -4l2 3h3" /><path d="M16 5a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" />'),
+	swim: dayIcon('<path d="M15 9a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /><path d="M6 11l4 -2l3.5 3l-1.5 2" /><path d="M3 16.75a2.4 2.4 0 0 0 1 .25a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 2 -1a2.4 2.4 0 0 1 2 -1a2.4 2.4 0 0 1 2 1a2.4 2.4 0 0 0 2 1a2.4 2.4 0 0 0 1 -.25" />'),
+	weights: dayIcon('<path d="M2 12h1" /><path d="M6 8h-2a1 1 0 0 0 -1 1v6a1 1 0 0 0 1 1h2" /><path d="M6 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1z" /><path d="M9 12h6" /><path d="M15 7v10a1 1 0 0 0 1 1h1a1 1 0 0 0 1 -1v-10a1 1 0 0 0 -1 -1h-1a1 1 0 0 0 -1 1z" /><path d="M18 8h2a1 1 0 0 1 1 1v6a1 1 0 0 1 -1 1h-2" /><path d="M22 12h-1" />'),
+	workout: dayIcon('<path d="M3 12h4l3 8l4 -16l3 8h4" />'),
+	group: dayIcon('<path d="M10 13a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M8 21v-1a2 2 0 0 1 2 -2h4a2 2 0 0 1 2 2v1" /><path d="M15 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M17 10h2a2 2 0 0 1 2 2v1" /><path d="M5 5a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M3 13v-1a2 2 0 0 1 2 -2h2" />'),
+	move: dayIcon('<path d="M3 19a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M19 7a2 2 0 1 0 0 -4a2 2 0 0 0 0 4z" /><path d="M11 19h5.5a3.5 3.5 0 0 0 0 -7h-8a3.5 3.5 0 0 1 0 -7h4.500" />'),
 	other: dayIcon('<path d="M4 7a2 2 0 0 1 2 -2h12a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-12a2 2 0 0 1 -2 -2v-12" /><path d="M16 3v4" /><path d="M8 3v4" /><path d="M4 11h16" />'),
 };
 
+// which icon a workout gets, by the words in its name
+const dayWorkouts = [[/running/i, "run"], [/walking|hiking/i, "walk"], [/cycling/i, "bike"], [/swimming|water/i, "swim"], [/strength|training|hiit/i, "weights"]];
+
+let dayPoints = [];  // the positions of the day that is shown: longitude, latitude, time
 let dayRequest = 0; // to ignore the answers for a day that was already left
 
 // without a known time zone (or with UTC, which is what many apps save instead) the local one is the best guess
 const dayTime = item => DateTime.fromISO(item.timestamp, { setZone: !!(item.time_offset || item.time_offset_origin) });
 const dayEnd = item => item.timespan ? DateTime.fromISO(item.timespan, { setZone: !!(item.time_offset || item.time_offset_origin) }) : dayTime(item);
 const dayClock = dt => dt.toFormat("HH:mm");
+const dayPeriod = ({ start, end }) => dayClock(start) + (end.diff(start, 'minutes').minutes >= 1 ? ` – ${dayClock(end)}` : "");
 const dayCount = (n, word) => `${n.toLocaleString('en')} ${word}${n == 1 ? "" : "s"}`;
 
+const dayPage = {
+	load() {
+		$('body').classList.add('layout-fluid');
+	},
+	unload() {
+		dayRequest++;
+		$('body').classList.remove('layout-fluid');
+	},
+};
+
 tlz.pageControllers["/pages/today.html"] = {
+	...dayPage,
 	async render() {
 		const today = DateTime.now().startOf('day');
-		// the data arrives at night: until then there is at most what was done after midnight
-		const morning = 6;
-		const begun = (await loadDay(today)).some(card => card.start.hour >= morning);
-		const date = begun ? today : await dayNear(today, "prev") || today;
-		await showDay(date);
-		showPastYears(date);
+		await showDay(today);
+		showPastYears(today);
 	},
-	unload: () => dayRequest++,
 };
 
 tlz.pageControllers["/pages/timeline.html"] = {
+	...dayPage,
 	async render() {
 		const asked = DateTime.fromISO(queryParam("date") || "");
 		const today = DateTime.now().startOf('day');
 		await showDay(asked.isValid ? asked.startOf('day') : await dayNear(today.plus({ days: 1 }), "prev") || today);
 	},
-	unload: () => dayRequest++,
 };
 
 function daySearch(params) {
@@ -67,7 +86,8 @@ async function dayNear(date, direction) {
 	return null;
 }
 
-async function loadDay(date, limit = 5000) {
+// loadDay returns the moments of the day; what is known of the movements is added to them.
+async function loadDay(date, moves = [], limit = 5000) {
 	const next = date.plus({ days: 1 });
 	const { items } = await daySearch({
 		classification: dayClasses, limit, related: 1, sort: "ASC",
@@ -76,48 +96,102 @@ async function loadDay(date, limit = 5000) {
 		strict_start_timestamp: true,
 		relations: [{ not: true, relation_label: "motion" }],
 	});
-	const cards = dayCards((items || []).filter(item => item.timestamp));
+	const things = (items || []).filter(item => item.timestamp).map(dayThing);
+	// a workout or a train says it better
+	const said = things.filter(t => t.kind == "trip" || t.kind == "workout");
+	things.push(...moves.filter(m => !said.some(t => t.start < m.end && t.end > m.start)));
+	things.sort((a, b) => a.start - b.start);
 	// what began before midnight belongs to the day before, even if it ended today
 	const iso = date.toISODate();
-	return cards.filter(card => card.start.toISODate() == iso);
+	return dayMoments(things).filter(moment => moment.start.toISODate() == iso);
 }
 
-// dayCards puts together the items that are the same thing: an evening of music, the photos of
-// a walk, the messages with someone.
-function dayCards(items) {
-	const cards = [], open = {};
-	const add = (item, kind, key, gap) => {
-		const start = dayTime(item), end = dayEnd(item);
-		let card = open[key];
-		const sameDay = card?.start.toISODate() == start.toISODate();
-		if (!card || (gap ? start.diff(card.end, 'minutes').minutes > gap || (kind == "photos" && !sameDay) : !sameDay)) {
-			card = open[key] = { kind, items: [], start, end };
-			cards.push(card);
-		}
-		card.items.push(item);
-		if (end > card.end) card.end = end;
-	};
-	for (const item of items) {
-		const meta = item.metadata || {};
-		const type = String(meta.Type || "").toLowerCase();
-		if (item.classification == "media") {
-			add(item, "photos", "photos", dayPhotoGap);
-		} else if (["message", "email", "social"].includes(item.classification)) {
-			const people = dayPeople(item).map(p => p.id).sort().join();
-			add(item, "messages", "messages " + people);
-		} else if (item.classification == "event" && (type == "track" || meta.Track)) {
-			add(item, "music", "music", daySessionGap);
-		} else if (item.classification == "event" && type == "episode") {
-			add(item, "video", "show " + (meta.Show || item.id), daySessionGap);
-		} else if (item.classification == "event" && type == "movie") {
-			add(item, "video", "movie " + item.id);
-		} else if (meta.From && meta.To) {
-			add(item, "trip", "trip " + item.id);
-		} else {
-			add(item, "other", "other " + item.id);
-		}
+// dayThing tells what an item is, and what it goes together with in the same moment.
+function dayThing(item) {
+	const meta = item.metadata || {}, type = String(meta.Type || "").toLowerCase();
+	let kind = "other", key = "other " + item.id;
+	if (item.classification == "media") {
+		kind = key = "photos";
+	} else if (["message", "email", "social"].includes(item.classification)) {
+		kind = key = "messages";
+	} else if (item.classification == "event" && (type == "track" || meta.Track)) {
+		kind = key = "music";
+	} else if (item.classification == "event" && (type == "episode" || type == "movie")) {
+		kind = "video";
+		key = type + " " + (meta.Show || item.data_text);
+	} else if (type == "workout" || (meta.From && meta.To)) {
+		kind = type == "workout" ? "workout" : "trip";
+		key = kind + " " + item.id;
 	}
-	return cards;
+	return { kind, key, item, start: dayTime(item), end: dayEnd(item) };
+}
+
+// dayMoments divides the day where nothing happens for a while, so that what was done
+// together stays together: the message, the walk and the photo taken along the way.
+function dayMoments(things, gap = dayMomentGap) {
+	const moments = [];
+	let moment;
+	for (const thing of things) {
+		if (!moment || thing.start.diff(moment.end, 'minutes').minutes > gap) {
+			moment = { start: thing.start, end: thing.end, things: [] };
+			moments.push(moment);
+		}
+		moment.things.push(thing);
+		if (thing.end > moment.end) moment.end = thing.end;
+	}
+	return moments.flatMap(m => {
+		const long = m.end.diff(m.start, 'minutes').minutes > dayMomentLong;
+		return long && gap > 10 ? dayMoments(m.things, gap / 2) : [m];
+	});
+}
+
+// dayCards puts together the things of a moment that are of the same kind, in order of time.
+function dayCards(things) {
+	const cards = new Map();
+	for (const thing of things) {
+		const card = cards.get(thing.key);
+		if (!card) {
+			cards.set(thing.key, { ...thing, items: thing.item ? [thing.item] : [] });
+			continue;
+		}
+		card.items.push(thing.item);
+		if (thing.end > card.end) card.end = thing.end;
+	}
+	return [...cards.values()];
+}
+
+// dayChats divides messages by conversation, starting from the one with the latest message.
+function dayChats(items) {
+	const chats = new Map();
+	for (const item of items) {
+		const people = dayPeople(item), group = item.metadata?.Group;
+		const key = group || people.map(p => p.id).sort().join();
+		if (!chats.has(key)) {
+			chats.set(key, { group, people, items: [] });
+		}
+		chats.get(key).items.push(item);
+	}
+	return [...chats.values()].reverse().sort((a, b) => dayTime(b.items[b.items.length - 1]) - dayTime(a.items[a.items.length - 1]));
+}
+
+const dayChatName = chat => chat.group || chat.people.map(p => p.name || p.attribute?.value).filter(Boolean).slice(0, 3).join(", ") || "Notes to self";
+
+function dayChatPicture(chat) {
+	if (chat.group) {
+		const picture = dayImage("/cover?" + new URLSearchParams({ type: "group", title: chat.group }), dayIcons.group);
+		picture.classList.add('avatar', 'avatar-rounded');
+		return picture;
+	}
+	const box = document.createElement('span');
+	box.innerHTML = avatar(true, chat.people[0], "avatar-rounded");
+	return box.firstElementChild;
+}
+
+// dayChatLine is what a message says, in a few words.
+function dayChatLine(item) {
+	const attached = (item.related || []).find(r => r.label == "attachment")?.to_item;
+	const type = item.data_type?.startsWith("text/") ? "" : (item.data_type || attached?.data_type || "").split("/")[0];
+	return item.data_text?.split("\n")[0] || { image: "Photo", video: "Video", audio: "Voice message" }[type] || (item.latitude ? "Location" : "File");
 }
 
 // dayPeople returns who else is in the conversation, besides the owner.
@@ -172,10 +246,17 @@ function dayDescribe(card) {
 		return [item.data_text || "", ""];
 	case "trip":
 		return [`${meta.From} → ${meta.To}`, [meta.Carrier, meta.Number].filter(Boolean).join(" ")];
+	case "workout": {
+		const hours = Math.floor(meta.Minutes / 60), minutes = meta.Minutes % 60;
+		return [item.data_text || "", [
+			meta.Minutes && [hours && `${hours} h`, minutes && `${minutes} min`].filter(Boolean).join(" "),
+			meta.Kilometers && `${meta.Kilometers.toLocaleString('en', { maximumFractionDigits: 1 })} km`,
+		].filter(Boolean).join(" · ")];
+	}
+	case "move":
+		return [card.walk ? "Walk" : "On the move", `${card.km.toLocaleString('en', { maximumFractionDigits: card.km < 10 ? 1 : 0 })} km`];
 	case "messages":
-		return [dayPeople(item).map(p => p.name || p.attribute?.value).filter(Boolean).slice(0, 3).join(", ") || "Notes to self", dayCount(n, "message")];
-	case "map":
-		return [`${Math.round(card.km).toLocaleString('en')} km`, ""];
+		return [dayCount(n, "message"), ""];
 	default:
 		return [maxlenStr((item.data_text || item.filename || tlz.itemClassIconAndLabel(item)?.label || "").split("\n")[0], 80), item.data_source_title || ""];
 	}
@@ -233,9 +314,42 @@ function dayArt(card) {
 		art.innerHTML = plane ? dayIcons.plane : dayIcons.train;
 		break;
 	}
+	case "workout":
+		art.innerHTML = dayIcons[dayWorkouts.find(([words]) => words.test(card.items[0].data_text))?.[1] || "workout"];
+		break;
+	case "move":
+		art.innerHTML = card.walk ? dayIcons.walk : dayIcons.move;
+		break;
 	case "messages": {
-		const people = dayPeople(card.items[0]).slice(0, 3);
-		art.innerHTML = people.length ? people.map(p => avatar(true, p, "avatar-lg")).join("") : dayIcons.message;
+		const chats = dayChats(card.items), show = chats.length > 5 ? 4 : chats.length;
+		art.classList.toggle('day-whatsapp', card.items.every(i => i.data_source_name == "whatsapp"));
+		for (const chat of chats.slice(0, show)) {
+			const last = chats.length == 1 ? 4 : chats.length == 2 ? 2 : 0;
+			const row = document.createElement('span'), text = document.createElement('span');
+			const name = document.createElement('span'), line = document.createElement('span');
+			row.className = 'day-chat';
+			text.className = 'day-text';
+			name.className = 'day-name';
+			name.innerText = dayChatName(chat);
+			line.className = 'day-more';
+			line.innerText = dayChatLine(chat.items[chat.items.length - 1]);
+			text.append(name, ...(last ? [] : [line]));
+			row.append(dayChatPicture(chat), text);
+			art.append(row);
+			// with few chats there is room for what was said
+			for (const item of last ? chat.items.slice(-last) : []) {
+				const bubble = document.createElement('span');
+				bubble.className = item.entity?.id == 1 ? 'day-bubble day-bubble-me' : 'day-bubble';
+				bubble.innerText = maxlenStr(dayChatLine(item), 120);
+				art.append(bubble);
+			}
+		}
+		if (chats.length > show) {
+			const more = document.createElement('span');
+			more.className = 'day-more';
+			more.innerText = `${chats.length - show} more`;
+			art.append(more);
+		}
 		break;
 	}
 	default:
@@ -246,32 +360,47 @@ function dayArt(card) {
 
 function dayCardElement(card) {
 	const [title, detail] = dayDescribe(card);
-	const isMap = card.kind == "map"; // the map is used in place, so it isn't a button
-	const el = document.createElement(isMap ? 'div' : 'button');
+	const el = document.createElement('button');
 	el.className = `day-card day-card-${card.kind}`;
-	if (!isMap) {
-		el.type = "button";
-		el.setAttribute('aria-expanded', 'false');
-		el.setAttribute('aria-controls', 'day-detail');
+	if (card.kind == "messages" && dayChats(card.items).length == 1) {
+		el.style.setProperty('--wide', .9);
 	}
+	el.type = "button";
+	el.setAttribute('aria-expanded', 'false');
+	el.setAttribute('aria-controls', 'day-detail');
 	const text = document.createElement('span');
 	text.className = 'day-text';
 	const time = document.createElement('span'), name = document.createElement('span'), more = document.createElement('span');
 	time.className = 'day-time';
-	const long = card.end.diff(card.start, 'minutes').minutes >= 1;
-	time.innerText = dayClock(card.start) + (long ? ` – ${dayClock(card.end)}` : "");
+	time.innerText = dayPeriod(card);
 	name.className = 'day-name';
 	name.innerText = title;
 	more.className = 'day-more';
 	more.innerText = detail || "";
 	text.append(time, name, more);
-	el.append(isMap ? card.element : dayArt(card), text);
+	el.append(dayArt(card), text);
 	if (card.kind == "photos") {
 		el.style.setProperty('--wide', card.items.length >= 5 ? 2.1 : card.items.length >= 3 ? 1.7 : card.items.length == 2 ? 1.5 : 1.25);
 	}
-	if (!isMap) {
+	if (card.items.length) {
 		el.addEventListener('click', () => openDayCard(el, card));
+	} else {
+		el.disabled = true; // there is nothing else to see of it
 	}
+	return el;
+}
+
+function dayMomentElement(moment) {
+	const el = document.createElement('section'), time = document.createElement('h3'), cards = document.createElement('div');
+	el.className = 'day-moment';
+	time.className = 'day-moment-time';
+	time.innerText = dayPeriod(moment);
+	cards.className = 'day-cards';
+	cards.append(...dayCards(moment.things).map(dayCardElement));
+	el.append(time, cards);
+	el.addEventListener('pointerenter', () => showDayMoment(moment));
+	el.addEventListener('focusin', () => showDayMoment(moment));
+	el.addEventListener('pointerleave', () => showDayMoment(null));
 	return el;
 }
 
@@ -297,6 +426,15 @@ function openDayCard(el, card) {
 			a.append(dayPhoto(item));
 			detail.append(a);
 		}
+	} else if (card.kind == "messages") {
+		detail.className = 'day-detail day-detail-chats';
+		for (const chat of dayChats(card.items)) {
+			const box = document.createElement('section'), title = document.createElement('h3');
+			title.className = 'day-chat';
+			title.append(dayChatPicture(chat), dayChatName(chat));
+			box.append(title, itemMiniDisplay(chat.items, { sameDay: true }).element);
+			detail.append(box);
+		}
 	} else if (card.kind == "music" || card.kind == "video") {
 		detail.className = 'day-detail day-detail-list';
 		for (const item of card.items) {
@@ -319,15 +457,12 @@ function openDayCard(el, card) {
 		}
 	} else {
 		detail.className = 'day-detail';
-		for (const item of card.kind == "messages" ? [card.items] : card.items.map(i => [i])) {
-			const shown = itemMiniDisplay(item, { noMap: true }).element || itemContentElement(item[0], { maxLength: 1024 });
-			detail.append(shown);
-			if (card.kind != "messages") {
-				const a = link(item[0]);
-				a.innerText = "Open";
-				a.className = 'btn btn-sm mt-3';
-				detail.append(a);
-			}
+		for (const item of card.items) {
+			const shown = itemMiniDisplay([item], { noMap: true }).element || itemContentElement(item, { maxLength: 1024 });
+			const a = link(item);
+			a.innerText = "Open";
+			a.className = 'btn btn-sm mt-3';
+			detail.append(shown, a);
 		}
 	}
 	activateTooltips();
@@ -341,46 +476,71 @@ function dayDistance([lon1, lat1], [lon2, lat2]) {
 	return diameter * Math.asin(Math.sqrt(a));
 }
 
-// loadDayPath returns the card with the path of the day, or nothing if it was spent in one place.
+// dayMoves finds the movements in the steps of a path. How someone moved isn't known, but
+// at a certain speed it can only be a walk.
+function dayMoves(steps) {
+	const pause = 8 * 60, walking = 8; // seconds, km/h
+	const groups = [];
+	for (const step of steps) {
+		const group = groups[groups.length - 1];
+		if (group && step.from - group[group.length - 1].to < pause) {
+			group.push(step);
+		} else {
+			groups.push([step]);
+		}
+	}
+	return groups.map(group => {
+		const km = group.reduce((sum, step) => sum + step.km, 0);
+		const far = Math.max(...group.map(step => dayDistance(group[0].point, step.point)));
+		const speeds = group.map(step => step.km / Math.max(step.to - step.from, 1) * 3600).sort((a, b) => a - b);
+		const start = DateTime.fromSeconds(group[0].from), end = DateTime.fromSeconds(group[group.length - 1].to);
+		return { kind: "move", key: `move ${group[0].from}`, start, end, km, far, walk: speeds[Math.floor(speeds.length * .8)] < walking };
+	}).filter(move => move.km >= .5 && move.far >= .3); // less than this may be the phone that is wrong
+}
+
+// loadDayPath returns the map with the path of the day, its length and the movements it's
+// made of, or nothing if there are no positions.
 async function loadDayPath(date) {
-	const range = {
+	const { geojson } = await daySearch({
 		classification: ["location"], flat: true, strict_start_timestamp: true,
 		start_timestamp: date.toISO(), end_timestamp: date.plus({ days: 1 }).toISO(),
-	};
-	const [{ geojson }, { items: first }, { items: last }] = await Promise.all([
-		daySearch({ ...range, geojson: true, sort: "ASC", limit: -1 }),
-		daySearch({ ...range, sort: "ASC", limit: 1 }),
-		daySearch({ ...range, sort: "DESC", limit: 1 }),
-	]);
+		geojson: true, geojson_times: true, sort: "ASC", limit: -1,
+	});
 	const points = geojson ? JSON.parse(geojson).geometry.coordinates : [];
-	if (points.length < 2 || !first?.length || !last?.length) return null;
+	if (points.length < 2) return null;
 
 	// a phone that stays still seems to move a little: only steps of some length count
-	const step = 0.1; // km
-	let km = 0;
-	const path = [points[0]];
+	const step = 0.1, still = 5 * 60, unknown = 10 * 60; // km, seconds
+	let km = 0, last = points[0];
+	const path = [points[0]], steps = [];
 	for (const point of points) {
-		const distance = dayDistance(path[path.length - 1], point);
+		const before = path[path.length - 1], distance = dayDistance(before, point);
 		if (distance >= step) {
 			km += distance;
 			path.push(point);
+			// after a stop, the step began when it ended
+			const from = point[2] - before[2] <= still ? before[2] : last[2];
+			if (point[2] - from <= unknown) {
+				steps.push({ from, to: point[2], km: distance, point });
+			}
 		}
+		last = point;
 	}
-	if (km < 1) return null;
+	const moves = dayMoves(steps);
+	if (km < 1) return { km: 0, moves, points };
 	const every = Math.ceil(path.length / dayMaxPoints);
-	const line = path.filter((_, i) => i % every == 0 || i == path.length - 1);
+	const line = path.filter((_, i) => i % every == 0 || i == path.length - 1).map(([lon, lat]) => [lon, lat]);
 
 	const element = cloneTemplate('#map-container');
 	element.classList.remove('ratio');
-	element.classList.add('day-art');
 	$('.map-placeholder', element).innerText = "";
 	tlz.map.tl_containers.set(element, () => {
-		if (tlz.map.hasControl(tlz.map.tl_navControl)) {
-			tlz.map.removeControl(tlz.map.tl_navControl); // the map is too small for the buttons
+		tlz.map.tl_addNavControl();
+		for (const layer of ['day-moment', 'day-moment-place', 'day-path']) {
+			if (tlz.map.getLayer(layer)) tlz.map.tl_removeLayer(layer);
 		}
-		if (tlz.map.getSource('day-path')) {
-			tlz.map.tl_removeLayer('day-path');
-			tlz.map.tl_removeSource('day-path');
+		for (const source of ['day-moment', 'day-path']) {
+			if (tlz.map.getSource(source)) tlz.map.tl_removeSource(source);
 		}
 		tlz.map.tl_addSource('day-path', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: line } } });
 		tlz.map.tl_addLayer({
@@ -388,11 +548,40 @@ async function loadDayPath(date) {
 			layout: { 'line-cap': 'round', 'line-join': 'round' },
 			paint: { 'line-color': '#0f6e56', 'line-width': 4, 'line-emissive-strength': 1 },
 		});
+		// where the moment under the pointer was
+		tlz.map.tl_addSource('day-moment', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
+		tlz.map.tl_addLayer({
+			id: 'day-moment', type: 'line', source: 'day-moment', slot: 'top',
+			layout: { 'line-cap': 'round', 'line-join': 'round' },
+			paint: { 'line-color': '#e8590c', 'line-width': 7, 'line-emissive-strength': 1 },
+		});
+		tlz.map.tl_addLayer({
+			id: 'day-moment-place', type: 'circle', source: 'day-moment', slot: 'top', filter: ['==', ['geometry-type'], 'Point'],
+			paint: { 'circle-color': '#e8590c', 'circle-radius': 9, 'circle-stroke-color': '#fff', 'circle-stroke-width': 3, 'circle-emissive-strength': 1 },
+		});
 		const bounds = new mapboxgl.LngLatBounds();
 		line.forEach(point => bounds.extend(point));
-		tlz.map.fitBounds(bounds, { padding: 45, maxZoom: 15, duration: 0 });
+		tlz.map.fitBounds(bounds, { padding: 50, maxZoom: 15, duration: 0 });
 	});
-	return { kind: "map", items: [], start: dayTime(first[0]), end: dayTime(last[0]), km, element };
+	return { km, moves, points, element };
+}
+
+// showDayMoment marks on the map where a moment was (or nothing).
+function showDayMoment(moment) {
+	const source = tlz.map?.getSource('day-moment');
+	if (!source || !dayPoints.length || !$('#day-map')) return;
+	const features = [];
+	if (moment) {
+		const from = moment.start.toSeconds(), to = moment.end.toSeconds();
+		const during = dayPoints.filter(p => p[2] >= from && p[2] <= to).map(([lon, lat]) => [lon, lat]);
+		const closest = dayPoints.reduce((a, b) => Math.abs(b[2] - from) < Math.abs(a[2] - from) ? b : a);
+		if (during.length > 1 && during.some(p => dayDistance(during[0], p) > .1)) {
+			features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: during } });
+		} else if (Math.abs(closest[2] - from) < 3600) {
+			features.push({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: closest.slice(0, 2) } });
+		}
+	}
+	source.setData({ type: 'FeatureCollection', features });
 }
 
 async function showDay(date) {
@@ -407,20 +596,18 @@ async function showDay(date) {
 	$('#day-detail').replaceChildren();
 	$('#day-track').classList.add('day-loading');
 
-	const [cards, path] = await Promise.all([
-		loadDay(date),
-		loadDayPath(date).catch(err => console.error("Loading the path of the day:", err)),
-	]);
+	const path = await loadDayPath(date).catch(err => console.error("Loading the path of the day:", err));
+	const moments = request == dayRequest ? await loadDay(date, path?.moves) : [];
 	if (request != dayRequest) return; // another day was asked for in the meantime
-	cards.sort((a, b) => a.start - b.start);
-	if (path) {
-		cards.unshift(path); // it's about the whole day
-	}
-	$('#day-track').replaceChildren(...cards.map(dayCardElement));
+	dayPoints = path?.points || [];
+	$('#day-map').replaceChildren(...(path?.element ? [path.element] : []));
+	$('#day-map').classList.toggle('d-none', !path?.element);
+	$('#day-km').innerText = path?.km ? `${Math.round(path.km).toLocaleString('en')} km` : "";
+	$('#day-track').replaceChildren(...moments.map(dayMomentElement));
 	$('#day-track').classList.remove('day-loading');
 	$('#day-track').scrollLeft = 0;
-	$('#day-track').classList.toggle('d-none', !cards.length);
-	$('#day-empty').classList.toggle('d-none', cards.length > 0);
+	$('#day-track').classList.toggle('d-none', !moments.length);
+	$('#day-empty').classList.toggle('d-none', moments.length > 0 || !!path?.element);
 }
 
 async function goToDay(date) {
@@ -450,11 +637,11 @@ async function showPastYears(date) {
 	const { items: first } = await daySearch({ classification: dayClasses, limit: 1, sort: "ASC" });
 	if (!first?.length) return;
 	const oldest = Math.max(dayTime(first[0]).year, date.year - 40);
-	const best = ["photos", "trip", "video", "messages", "music", "other"];
+	const best = ["photos", "trip", "workout", "video", "messages", "music", "other"];
 	for (let year = date.year - 1; year >= oldest; year--) {
 		const day = date.set({ year });
 		if (day.day != date.day) continue; // 29 February
-		const cards = await loadDay(day, 1000);
+		const cards = dayCards((await loadDay(day, [], 1000)).flatMap(moment => moment.things));
 		if (request != dayRequest) return;
 		if (!cards.length) continue;
 		cards.sort((a, b) => best.indexOf(a.kind) - best.indexOf(b.kind) || b.items.length - a.items.length);

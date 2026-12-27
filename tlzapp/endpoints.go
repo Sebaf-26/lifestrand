@@ -154,6 +154,11 @@ func (app *App) registerCommands() {
 			Payload: integrationsSyncPayload{},
 			Help:    "Imports what is new from one connected app, or from all of them (fork).",
 		},
+		"integrations-upload": {
+			Handler: app.server.handleIntegrationsUpload,
+			Method:  http.MethodPost,
+			Help:    "Imports the exported file of an app, sent as the request body (fork).",
+		},
 		"item-classifications": {
 			Handler: app.server.handleItemClassifications,
 			Method:  http.MethodPost,

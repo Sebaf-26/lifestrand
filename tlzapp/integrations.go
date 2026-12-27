@@ -116,6 +116,34 @@ func (s *server) handleIntegrationsConfig(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// handleIntegrationsUpload passes the export of an app that has no API on to the sync service.
+// It can be very large, so it's never kept in memory.
+func (s *server) handleIntegrationsUpload(w http.ResponseWriter, r *http.Request) error {
+	fail := func(status int, err error) error {
+		return Error{
+			Err:        fmt.Errorf("sync service: HTTP %d: %w", status, err),
+			HTTPStatus: http.StatusBadGateway,
+			Log:        "uploading export",
+			Message:    "The file could not be uploaded.",
+		}
+	}
+	endpoint := syncServiceURL() + "/carica/" + url.PathEscape(r.URL.Query().Get("name"))
+	req, err := http.NewRequestWithContext(r.Context(), http.MethodPost, endpoint, r.Body)
+	if err != nil {
+		return fail(0, err)
+	}
+	req.ContentLength = r.ContentLength
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return fail(0, err)
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusConflict {
+		return fail(resp.StatusCode, nil)
+	}
+	return jsonResponse(w, map[string]any{"started": resp.StatusCode == http.StatusAccepted}, nil)
+}
+
 // coverName is the name of the file with the cover of a movie, a show or an album.
 // The sync service gives it the same name (see nome_copertina in sync/sync.py).
 func coverName(q url.Values) string {

@@ -114,6 +114,11 @@ const app = {
 	IntegrationsConfig(config) {
 		return post("/api/integrations-config", config);
 	},
+	async IntegrationsUpload(name, file) {
+		const response = await fetch(`/api/integrations-upload?name=${name}`, { method: 'POST', body: file });
+		if (!response.ok) throw new Error(`HTTP ${response.status}`);
+		return response.json();
+	},
 	IntegrationsSync(name) {
 		return post("/api/integrations-sync", { name });
 	},

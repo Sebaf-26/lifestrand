@@ -8,7 +8,7 @@ import (
 )
 
 func TestGatewayGraph(t *testing.T) {
-	const input = `{"chats":[{"id":"1@g.us","name":"Gita","group":true,
+	const input = `{"people":[{"id":"a@c.us","phone":"390000000001","picture":"media/a.jpg"}],"chats":[{"id":"1@g.us","name":"Gita","group":true,
 		"members":[{"id":"a@c.us","phone":"390000000001","name":"Anna"},{"id":"b@lid","name":"Bruno"}],
 		"messages":[
 			{"id":"M1","timestamp":1790000000,"from_me":true,"text":"ciao"},
@@ -18,6 +18,9 @@ func TestGatewayGraph(t *testing.T) {
 	var export gatewayExport
 	if err := json.Unmarshal([]byte(input), &export); err != nil {
 		t.Fatal(err)
+	}
+	if export.People[0].Picture != "media/a.jpg" {
+		t.Errorf("unexpected picture: %q", export.People[0].Picture)
 	}
 	chat, owner := export.Chats[0], timeline.Entity{ID: 1}
 

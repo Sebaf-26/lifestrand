@@ -5,7 +5,8 @@
 	<div class="container-xl">
 		<div class="row g-2 align-items-center">
 			<div class="col">
-				<h2 class="page-title" id="day-title"></h2>
+				<h2 class="page-title d-inline-block" id="day-title"></h2>
+				<span id="day-km" class="text-secondary ms-2"></span>
 			</div>
 			<div class="col-auto d-flex gap-2">
 				<button class="btn btn-icon" data-day="prev" aria-label="Previous day">
@@ -22,6 +23,7 @@
 
 <div class="page-body">
 	<div class="container-xl">
+		<div id="day-map" class="day-map d-none"></div>
 		<div id="day-track" class="day-track" role="group" aria-labelledby="day-title"></div>
 		<div id="day-empty" class="text-secondary d-none">Nothing on this day</div>
 		<div id="day-detail" class="day-detail d-none"></div>

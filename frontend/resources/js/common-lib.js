@@ -1653,7 +1653,7 @@ function itemMiniDisplay(items, options) {
 		case 'message':
 		case 'email':
 		case 'social':
-			return miniDisplayMessages(items);
+			return miniDisplayMessages(items, options);
 		case 'media':
 			return miniDisplayMedia(items, options);
 		case 'location':
@@ -1875,7 +1875,7 @@ function miniDisplayMisc(items) {
 	};
 }
 
-function miniDisplayMessages(items) {
+function miniDisplayMessages(items, options) {
 	const card = document.createElement('div');
 	card.classList.add('card');
 
@@ -1886,7 +1886,7 @@ function miniDisplayMessages(items) {
 	chatBubbles.classList.add('chat-bubbles');
 	
 	for (const item of items) {
-		chatBubbles.append(renderMessageItem(item, {withToRelations: true}));
+		chatBubbles.append(renderMessageItem(item, {withToRelations: true, sameDay: options?.sameDay}));
 	}
 
 	cardBody.append(chatBubbles);
@@ -1983,7 +1983,21 @@ function renderMessageItem(item, options) {
 		$('.view-entity-link', elem)?.remove();
 	}
 
-	if (options?.withToRelations && item.related) {
+	const whatsApp = item.data_source_name == "whatsapp";
+	if (whatsApp) {
+		// as in WhatsApp: the name only in groups, the time under the message
+		elem.classList.add('chat-whatsapp');
+		$('.message-timestamp', elem).innerText = dt.toFormat(options?.sameDay ? "HH:mm" : "d LLL yyyy, HH:mm");
+		$('.chat-bubble', elem).append($('.message-timestamp', elem));
+		if (item.metadata?.Group && item.entity?.id > 1) {
+			const colors = ["#1f7aec", "#c4532d", "#0a8a5f", "#a5429b", "#b8860b", "#5b51d8"];
+			$('.message-sender', elem).style.color = colors[item.entity.id % colors.length];
+		} else {
+			$('.chat-bubble-title', elem).remove();
+		}
+	}
+
+	if (options?.withToRelations && item.related && !whatsApp) {
 		const toContainer = document.createElement('div');
 		toContainer.classList.add('d-flex');
 		toContainer.innerHTML = `

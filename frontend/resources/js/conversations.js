@@ -301,7 +301,9 @@ async function renderSingleConversation() {
 
 async function forMediaToRender() {
 	await Promise.all([...$$('.chat-item img.content, .chat-item video.content')].map(async (elem) => {
-		while (!elem.offsetHeight) {
+		// an element that was taken off the page, or that failed to load, never gets a height
+		const failed = () => elem.error || (elem.complete && !elem.naturalWidth);
+		while (!elem.offsetHeight && elem.isConnected && !failed()) {
 			await new Promise(requestAnimationFrame);
 		}
 	}));

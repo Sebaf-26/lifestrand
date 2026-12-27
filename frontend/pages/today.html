@@ -3,12 +3,14 @@
 
 <div class="page-header d-print-none">
 	<div class="container-xl">
-		<h2 class="page-title" id="day-title"></h2>
+		<h2 class="page-title d-inline-block" id="day-title"></h2>
+		<span id="day-km" class="text-secondary ms-2"></span>
 	</div>
 </div>
 
 <div class="page-body">
 	<div class="container-xl">
+		<div id="day-map" class="day-map d-none"></div>
 		<div id="day-track" class="day-track" role="group" aria-labelledby="day-title"></div>
 		<div id="day-empty" class="text-secondary d-none">Nothing here yet</div>
 		<div id="day-detail" class="day-detail d-none"></div>

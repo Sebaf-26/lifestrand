@@ -1,6 +1,7 @@
 // The page with the connected apps, and the other ways to add data.
 
 let integrationsPoll; // the timer for refreshing the page while it is open
+let integrationUploading = false;
 
 const integrationInfo = {
 	dawarich: { title: "Dawarich", icon: "geojson", url: "http://IP:3000" },
@@ -9,6 +10,7 @@ const integrationInfo = {
 	whatsapp: { title: "WhatsApp", icon: "whatsapp", url: "http://IP:2785", option: "Groups too, up to 60 people" },
 	tracearr: { title: "Tracearr", icon: "tracearr", url: "http://IP:3456", option: "Music too" },
 	immich: { title: "Immich", icon: "immich" },
+	apple_health: { title: "Apple Health", icon: "apple_health", upload: true },
 };
 
 tlz.pageControllers["/pages/integrations.html"] = {
@@ -78,10 +80,10 @@ function integrationCard(source, status, jobs) {
 	let badge = ["On", "bg-green-lt"], text = "Not synced yet";
 	if (!source.attiva) {
 		badge = ["Off", "bg-secondary-lt"];
-		text = !info.url ? "The photos stay where they are" : source.chiave ? "Connected, but off" : "To be configured";
+		text = info.upload ? "Workouts, from the export of the Health app" : !info.url ? "The photos stay where they are" : source.chiave ? "Connected, but off" : "To be configured";
 	} else if (status.corrente == source.nome) {
 		badge = ["Working", "bg-blue-lt"];
-		text = "Downloading what's new…";
+		text = info.upload ? "Reading the workouts…" : "Downloading what's new…";
 	} else if (job && integrationJobActive(job)) {
 		badge = ["Working", "bg-blue-lt"];
 		text = job.state == "started" && job.progress
@@ -97,6 +99,16 @@ function integrationCard(source, status, jobs) {
 		}
 	}
 
+	if (info.upload && integrationUploading) {
+		badge = ["Working", "bg-blue-lt"];
+		text = "Uploading…";
+	}
+	const upload = $('.integration-upload', card);
+	upload.classList.toggle('d-none', !info.upload);
+	upload.classList.toggle('disabled', status.occupato || integrationUploading);
+	$('input', upload).disabled = status.occupato || integrationUploading;
+	$('input', upload).dataset.name = source.nome;
+
 	$('.avatar', card).style.backgroundImage = `url('/ds-image/${info.icon}')`;
 	$('.integration-name', card).innerText = info.title;
 	$('.integration-badge', card).innerText = badge[0];
@@ -106,7 +118,7 @@ function integrationCard(source, status, jobs) {
 	const button = $('.integration-sync', card);
 	button.dataset.name = source.nome;
 	button.disabled = status.occupato;
-	button.classList.toggle('d-none', !source.attiva);
+	button.classList.toggle('d-none', !source.attiva || !!info.upload);
 
 	const configure = $('.integration-configure', card);
 	configure.dataset.name = source.nome;
@@ -118,7 +130,7 @@ function integrationCard(source, status, jobs) {
 	toggle.dataset.name = source.nome;
 	toggle.dataset.enable = source.attiva ? "" : "1";
 	toggle.innerText = source.attiva ? "Turn off" : "Turn on";
-	toggle.classList.toggle('d-none', !source.attiva && !!info.url);
+	toggle.classList.toggle('d-none', !!info.upload || (!source.attiva && !!info.url));
 	return card;
 }
 
@@ -136,6 +148,24 @@ async function startIntegrationSync(name) {
 
 on('click', '.integration-sync', event => startIntegrationSync(event.target.closest('.integration-sync').dataset.name));
 on('click', '#integrations-sync-all', () => startIntegrationSync(""));
+
+on('change', '.integration-upload input', async event => {
+	const file = event.target.files[0];
+	if (!file) return;
+	integrationUploading = true;
+	const upload = app.IntegrationsUpload(event.target.dataset.name, file);
+	refreshIntegrations();
+	try {
+		const result = await upload;
+		if (!result.started) {
+			notify({ type: "info", title: "A sync is already in progress" });
+		}
+	} catch {
+		notify({ type: "danger", title: "The file was not uploaded" });
+	}
+	integrationUploading = false;
+	await refreshIntegrations();
+});
 
 on('click', '.integration-toggle', async event => {
 	const { name, enable } = event.target.closest('.integration-toggle').dataset;

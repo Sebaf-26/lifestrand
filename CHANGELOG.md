@@ -5,6 +5,9 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 ## 2026-12-27
 
 ### Aggiunto
+- Allenamenti dell'app Salute dell'iPhone (corsa, camminata, bici, pesi…) con durata, distanza e calorie: si carica la sua esportazione dalla pagina Integrazioni. Di tutti gli altri dati sanitari non si conserva niente.
+- Spostamenti a piedi e con altri mezzi, ricavati dalle posizioni.
+- Immagini dei contatti e dei gruppi di WhatsApp, poche per notte.
 - Pagina iniziale «Today»: la giornata da sinistra a destra e, sotto, lo stesso giorno negli anni passati.
 - Locandine di film e serie e copertine degli album, prese da Tracearr anche per quello già importato.
 - Immich senza copiare le foto: nell'archivio restano solo collegamenti agli originali.
@@ -16,7 +19,9 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Indirizzi e chiavi API si scrivono nella pagina Integrazioni e vengono provati prima di salvarli. Le variabili dello stack servono solo al primo avvio.
 
 ### Modificato
-- La linea del tempo è orizzontale, un giorno alla volta: foto grandi, una sola mappa con il percorso, viaggi, film e messaggi. La musica è raccolta per ascolto e premendo un riquadro si vede tutto quello che contiene.
+- La linea del tempo è orizzontale, un giorno alla volta e a tutto schermo: in alto la mappa larga con il percorso, sotto la giornata divisa in momenti. Ogni momento mette insieme, in ordine, quello che è successo: foto, messaggi, musica, film, viaggi, passeggiate. Passandoci sopra si vede sulla mappa dov'era.
+- I messaggi di un momento stanno in un solo riquadro con dentro le chat; quelli di WhatsApp hanno i suoi colori, anche in Conversations.
+- Posizioni, viaggi, film e musica arrivano ogni ora dalle 7 alle 23, e un minuto dopo l'avvio: «Today» mostra davvero oggi. Foto e WhatsApp restano di notte.
 - Menu più corto (Today, Timeline, Map, Photos, People, Conversations, More). La vecchia pagina iniziale è in More → Statistics.
 - Le pagine Integrazioni e Attività e i messaggi della sincronizzazione sono in inglese, come il resto dell'app.
 - Nel compose le cartelle dei dati e di Immich vanno indicate con `TIMELINIZE_DATI` e `IMMICH_UPLOAD`: non c'è più un percorso predefinito.
@@ -26,6 +31,7 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 
 ### Corretto
+- Aprendo una conversazione con delle foto la pagina poteva restare in caricamento per sempre.
 - Un'importazione interrotta da un aggiornamento dello stack restava ferma per sempre: ora riprende.
 - Annullare un lavoro fermo bloccava il programma.
 - La ricerca per significato non partiva con Python 3.13.8 e il suo lavoro restava fermo allo 0% senza dire niente.

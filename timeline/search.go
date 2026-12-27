@@ -153,7 +153,8 @@ type ItemSearchParams struct {
 	// Instead it efficiently builds a string containing only the
 	// coordinate data. Non-spatial data will be excluded.
 	GeoJSON           bool                 `json:"geojson,omitempty"`
-	ObfuscatedGeoJSON []ObfuscatedLocation `json:"-"` // TODO: this is kind of a hack since it's the only data we encode before returning (for efficiency)
+	GeoJSONTimes      bool                 `json:"geojson_times,omitempty"` // adds the unix time as the third element of every coordinate
+	ObfuscatedGeoJSON []ObfuscatedLocation `json:"-"`                       // TODO: this is kind of a hack since it's the only data we encode before returning (for efficiency)
 
 	// Include the size of the item content with the results.
 	// For data files, this involves calling stat() on the file.
@@ -234,6 +235,10 @@ func (tl *Timeline) Search(ctx context.Context, params ItemSearchParams) (Search
 			var rowID uint64
 			var lat, lon *float64
 			targets := []any{&rowID, &lat, &lon}
+			var timestamp *int64
+			if params.GeoJSONTimes {
+				targets = append(targets, &timestamp)
+			}
 			if params.WithTotal {
 				targets = append(targets, &totalCount)
 			}
@@ -265,6 +270,14 @@ func (tl *Timeline) Search(ctx context.Context, params ItemSearchParams) (Search
 			sb.WriteString(lonStr)
 			sb.WriteRune(',')
 			sb.WriteString(latStr)
+			if params.GeoJSONTimes {
+				var seconds int64
+				if timestamp != nil {
+					seconds = time.UnixMilli(*timestamp).Unix()
+				}
+				sb.WriteRune(',')
+				sb.WriteString(strconv.FormatInt(seconds, 10))
+			}
 			sb.WriteRune(']')
 
 			// continue with next row; skip all the expensive stuff
@@ -456,6 +469,9 @@ func (tl *Timeline) prepareSearchQuery(ctx context.Context, params ItemSearchPar
 	if params.GeoJSON {
 		// GeoJSON mode is intended to be more efficient; as such, only select coordinate data
 		q = "\t\tSELECT items.id, items.latitude, items.longitude"
+		if params.GeoJSONTimes {
+			q += ", items.timestamp"
+		}
 	}
 	if params.WithTotal {
 		q += ", count() over() AS total_count"

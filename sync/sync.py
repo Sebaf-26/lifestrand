@@ -1,9 +1,9 @@
-"""Ogni notte scarica le novità dalle altre app di casa e le importa in Timelinize.
+"""Scarica le novità dalle altre app di casa e le importa in Timelinize: tutto di notte, le più leggere anche di giorno.
 
 Usa solo la libreria standard. Le chiavi si scrivono nella pagina Integrazioni e non
 finiscono mai nei log.
 
-  python sync.py        resta acceso e parte ogni giorno all'ora scelta
+  python sync.py        resta acceso e parte da solo
   python sync.py ora    fa un giro subito ed esce
 """
 import base64
@@ -16,12 +16,15 @@ import random
 import re
 import shutil
 import sys
+import tempfile
 import threading
 import time
 import traceback
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 ENV = os.environ.get
@@ -134,7 +137,9 @@ def conferma(tl, stato):
         tl.riprendi(attesa["lavoro"])
     if esito in ("queued", "started", "paused", "interrupted"):
         return False
-    if esito == "succeeded":
+    if esito != "succeeded":
+        stato.pop("impronta", None)
+    elif attesa["fino_a"]:
         stato["fino_a"] = attesa["fino_a"]
         if "chat" in attesa:
             stato.setdefault("chat", {}).update(attesa["chat"])
@@ -143,6 +148,27 @@ def conferma(tl, stato):
 
 
 ANCORA = "The previous import is still running"
+NIENTE = "Nothing new"
+
+
+def di_giorno():
+    """I giri di giorno guardano solo da ieri in poi, e non segnano niente come fatto: a quello pensa la notte."""
+    return CORRENTE["leggero"]
+
+
+def ieri():
+    return (dt.datetime.now().astimezone() - dt.timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def importa_novita(tl, stato, adesso, fonte, nome, contenuto):
+    """Importa un file, ma di giorno solo se è cambiato. Restituisce il lavoro, o None."""
+    impronta = hashlib.sha256(json.dumps(contenuto, sort_keys=True).encode()).hexdigest()
+    if di_giorno() and stato.get("impronta") == impronta:
+        return None
+    lavoro = tl.importa(fonte, [scrivi(nome, contenuto)])
+    stato["impronta"] = impronta
+    stato["attesa"] = {"lavoro": lavoro, "fino_a": stato.get("fino_a") if di_giorno() else adesso.isoformat()}
+    return lavoro
 
 
 def numero(v):
@@ -173,12 +199,11 @@ def dawarich(tl, stato, adesso):
             return "No points", None
         inizio = dt.datetime.fromtimestamp(int(primo[0]["timestamp"]), UTC)
 
-    mese, totale, file = inizio.replace(day=1, hour=0, minute=0, second=0, microsecond=0), 0, []
-    while mese <= adesso:
-        fine, punti, n = mese_dopo(mese), [], 1
+    def posizioni(da, a):
+        punti, n = [], 1
         while True:
-            blocco, testate = pagina(per_page=5000, page=n, start_at=mese.isoformat(),
-                                     end_at=(fine - dt.timedelta(seconds=1)).isoformat())
+            blocco, testate = pagina(per_page=5000, page=n, start_at=da.isoformat(),
+                                     end_at=(a - dt.timedelta(seconds=1)).isoformat())
             punti += blocco or []
             if n >= int(testate.get("X-Total-Pages") or 1):
                 break
@@ -196,10 +221,22 @@ def dawarich(tl, stato, adesso):
                 "properties": {"timestamp": int(p["timestamp"]),
                                **{k: v for k, v in altro.items() if v is not None}},
             })
-        if caratteristiche:
-            file.append(scrivi(f"dawarich-{mese:%Y-%m}.geojson",
-                               {"type": "FeatureCollection", "features": caratteristiche}))
-            totale += len(caratteristiche)
+        return {"type": "FeatureCollection", "features": caratteristiche}
+
+    if di_giorno() and stato.get("fino_a"):
+        contenuto = posizioni(ieri().astimezone(UTC), adesso + dt.timedelta(minutes=1))
+        if not contenuto["features"]:
+            return NIENTE, None
+        lavoro = importa_novita(tl, stato, adesso, "geojson", "dawarich-oggi.geojson", contenuto)
+        return (f"{len(contenuto['features'])} points checked" if lavoro else NIENTE), lavoro
+
+    mese, totale, file = inizio.replace(day=1, hour=0, minute=0, second=0, microsecond=0), 0, []
+    while mese <= adesso:
+        fine = mese_dopo(mese)
+        contenuto = posizioni(mese, fine)
+        if contenuto["features"]:
+            file.append(scrivi(f"dawarich-{mese:%Y-%m}.geojson", contenuto))
+            totale += len(contenuto["features"])
         mese = fine
     lavoro = None
     if file:
@@ -213,7 +250,9 @@ FERMATA = ("name", "iata", "lat", "lon", "tz")
 
 
 def viaggi(app, percorso, elenco):
-    def giro(tl, _stato, _adesso):
+    def giro(tl, stato, adesso):
+        if not conferma(tl, stato):
+            return ANCORA, stato["attesa"]["lavoro"]
         c = configurazione()[app]
         risposta, _ = richiesta(c["url"] + percorso, c["chiave"])
         # si tiene solo quello che serve: niente posti, biglietti o altri passeggeri
@@ -229,7 +268,9 @@ def viaggi(app, percorso, elenco):
             puliti.append(p)
         if not puliti:
             return "No trips", None
-        lavoro = tl.importa(app, [scrivi(app + ".json", {elenco: puliti})])
+        lavoro = importa_novita(tl, stato, adesso, app, app + ".json", {elenco: puliti})
+        if not lavoro:
+            return NIENTE, None
         return "1 trip checked" if len(puliti) == 1 else f"{len(puliti)} trips checked", lavoro
     return giro
 
@@ -316,7 +357,8 @@ def tracearr(tl, stato, adesso):
         raise RuntimeError("Tracearr doesn't have a single owner")
     da = {}
     if stato.get("fino_a"):
-        da["startDate"] = (dt.datetime.fromisoformat(stato["fino_a"]) - SOVRAPPOSIZIONE).date().isoformat()
+        inizio = ieri() if di_giorno() else dt.datetime.fromisoformat(stato["fino_a"]) - SOVRAPPOSIZIONE
+        da["startDate"] = inizio.date().isoformat()
     # le copertine servono anche per quello importato quando non c'erano ancora
     periodo = da if stato.get("copertine") else {}
     viste, copertine = {}, {}
@@ -335,10 +377,12 @@ def tracearr(tl, stato, adesso):
     stato["copertine"] = scarica_copertine(c["url"], copertine)
     stato["musica"] = musica
     if not viste:
-        stato["fino_a"] = adesso.isoformat()
-        return "Nothing new", None
-    lavoro = tl.importa("tracearr", [scrivi("tracearr.json", {"plays": list(viste.values())})])
-    stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat()}
+        if not di_giorno():
+            stato["fino_a"] = adesso.isoformat()
+        return NIENTE, None
+    lavoro = importa_novita(tl, stato, adesso, "tracearr", "tracearr.json", {"plays": list(viste.values())})
+    if not lavoro:
+        return NIENTE, None
     return "1 play checked" if len(viste) == 1 else f"{len(viste)} plays checked", lavoro
 
 
@@ -357,6 +401,7 @@ def immich(tl, stato, adesso):
 # poche letture e distanziate, per non insospettire WhatsApp
 CHAT_PER_GIRO = 40        # già lette altre volte: servono solo i messaggi nuovi
 CHAT_NUOVE_PER_GIRO = 10  # da leggere dall'inizio
+FOTO_PER_GIRO = 15        # immagini di contatti e gruppi
 PAUSA_FRA_CHAT = (8, 25)  # secondi
 RIPOSO = dt.timedelta(hours=12)  # fra una lettura e l'altra, anche premendo «Sincronizza ora»
 LETTURA = "whatsapp-lettura.json"
@@ -412,7 +457,8 @@ def whatsapp(tl, stato, adesso):
             telefono = numeri[ident]
         return {"id": ident, "phone": telefono or "", "name": nome or ""}
 
-    chat = [x for x in api(base + "chats") if x.get("timestamp")
+    tutte = api(base + "chats")
+    chat = [x for x in tutte if x.get("timestamp")
             and (x["kind"] == "individual" or (x["kind"] == "group" and c.get("gruppi")))
             and x["timestamp"] > lette.get(x["id"], 0)]
     chat.sort(key=lambda x: -x["timestamp"])
@@ -442,19 +488,60 @@ def whatsapp(tl, stato, adesso):
             totale += len(esito["messages"])
     if chat and not fatte:
         raise RuntimeError("OpenWA didn't return any chat")
+    persone = foto_profilo(api, base, tutte, {**lette, **fatte}, stato, persona, cartella)
     testo = f"{totale} messages read"
     if len(chat) > len(scelte):
         testo += f", {len(chat) - len(scelte)} more chats next time"
     if saltate:
         testo += f", {saltate} chats to retry"
-    if not uscite:
+    if not uscite and not persone:
         lette.update(fatte)
         stato["chat"] = lette
         return testo, None
-    scrivi("whatsapp/whatsapp-sync.json", {"chats": uscite})
+    scrivi("whatsapp/whatsapp-sync.json", {"chats": uscite, "people": persone})
     lavoro = tl.importa("whatsapp", [INGRESSO + "/whatsapp"])
     stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat(), "chat": fatte}
     return testo, lavoro
+
+
+def foto_profilo(api, base, tutte, lette, stato, persona, cartella):
+    """Le immagini dei contatti e dei gruppi già letti, poche per volta e una volta sola."""
+    viste = stato.setdefault("foto", [])
+    da_cercare = {x["id"]: x for x in tutte if x["id"] in lette and x["id"] not in viste}
+    da_cercare = dict(list(da_cercare.items())[:FOTO_PER_GIRO])
+    if not da_cercare:
+        return []
+    persone = []
+    try:
+        trovate = api(base + "contacts/profile-pictures", ids=",".join(da_cercare)).get("pictures") or {}
+        for ident, indirizzo in trovate.items():
+            x = da_cercare.get(ident)
+            if not x:
+                continue
+            if not indirizzo:
+                viste.append(ident)  # non ce l'ha, o non la fa vedere
+                continue
+            parti = urllib.parse.urlsplit(indirizzo)
+            if parti.scheme != "https" or not (parti.hostname or "").endswith(".whatsapp.net"):
+                continue
+            with urllib.request.urlopen(indirizzo, timeout=30) as r:
+                dati = r.read(5_000_000) if r.headers.get_content_type() in IMMAGINI else None
+            if not dati:
+                continue
+            if x["kind"] == "group":
+                # un gruppo non è una persona: la sua immagine sta con le copertine
+                os.makedirs(COPERTINE, exist_ok=True)
+                file = os.path.join(COPERTINE, nome_copertina({"mediaType": "group", "mediaTitle": x.get("name")}))
+            else:
+                nome = f"media/profilo-{len(persone)}.jpg"
+                file = os.path.join(cartella, nome)
+                persone.append({**persona(ident, x.get("name")), "picture": nome})
+            with open(file, "wb") as f:
+                f.write(dati)
+            viste.append(ident)
+    except (RuntimeError, OSError) as e:
+        log("whatsapp: le immagini non sono arrivate:", re.sub(r"\d{6,}", "…", str(e)))
+    return persone
 
 
 def una_chat(api, base, x, da, persona, cartella, io):
@@ -514,6 +601,133 @@ def una_chat(api, base, x, da, persona, cartella, io):
     return {"id": x["id"], "name": x.get("name") or "", "group": gruppo, "members": membri, "messages": puliti}
 
 
+# gli allenamenti dell'app Salute: si carica la sua esportazione, e di tutto il resto non si tiene niente
+SALUTE = "apple_health"
+ATTIVITA = {"TraditionalStrengthTraining": "Strength training", "FunctionalStrengthTraining": "Functional strength",
+            "HighIntensityIntervalTraining": "HIIT", "MindAndBody": "Mind and body", "Other": "Workout"}
+CHILOMETRI = {"km": 1, "mi": 1.609344, "m": 0.001, "yd": 0.0009144, "ft": 0.0003048}
+CHILOCALORIE = {"kcal": 1, "Cal": 1, "kJ": 1 / 4.184, "cal": 0.001, "J": 1 / 4184}
+MINUTI = {"min": 1, "s": 1 / 60, "sec": 1 / 60, "hr": 60, "h": 60}
+
+
+def nome_attivita(tipo):
+    nome = tipo.removeprefix("HKWorkoutActivityType")
+    return ATTIVITA.get(nome) or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", nome).capitalize() or "Workout"
+
+
+def allenamento(e):
+    """Un elemento Workout dell'esportazione. Restituisce None se manca l'orario."""
+    def misura(valore, unita, tabella):
+        n = numero(valore)
+        return n * tabella[unita] if n and unita in tabella else None
+
+    try:
+        inizio, fine = (dt.datetime.strptime(e.get(k) or "", "%Y-%m-%d %H:%M:%S %z") for k in ("startDate", "endDate"))
+    except ValueError:
+        return None
+    km = misura(e.get("totalDistance"), e.get("totalDistanceUnit"), CHILOMETRI)
+    kcal = misura(e.get("totalEnergyBurned"), e.get("totalEnergyBurnedUnit"), CHILOCALORIE)
+    for s in e.iter("WorkoutStatistics"):  # dal 2022 i totali sono qui
+        tipo = (s.get("type") or "").removeprefix("HKQuantityTypeIdentifier")
+        if tipo.startswith("Distance"):
+            km = km or misura(s.get("sum"), s.get("unit"), CHILOMETRI)
+        elif tipo == "ActiveEnergyBurned":
+            kcal = kcal or misura(s.get("sum"), s.get("unit"), CHILOCALORIE)
+    minuti = misura(e.get("duration"), e.get("durationUnit"), MINUTI) or (fine - inizio).total_seconds() / 60
+    a = {"activity": nome_attivita(e.get("workoutActivityType") or ""), "start": inizio.isoformat(),
+         "end": fine.isoformat(), "minutes": round(minuti), "km": round(km, 2) if km else None,
+         "kcal": round(kcal) if kcal else None, "source": e.get("sourceName")}
+    return {k: v for k, v in a.items() if v is not None}
+
+
+def leggi_allenamenti(flusso):
+    # la descrizione del formato in cima al file a volte è sbagliata e bloccherebbe la lettura: si salta
+    inizio, testa = b"<HealthData", b""
+    while inizio not in testa:
+        blocco = flusso.read(1 << 16)
+        if not blocco or len(testa) > 1 << 20:
+            raise RuntimeError("This is not an Apple Health export")
+        testa += blocco
+    lettore = xml.etree.ElementTree.XMLPullParser(("start", "end"))
+    dati, radice, livello = testa[testa.index(inizio):], None, 0
+    while dati:
+        lettore.feed(dati)
+        for evento, e in lettore.read_events():
+            if evento == "start":
+                radice = e if radice is None else radice
+                livello += 1
+                continue
+            livello -= 1
+            if livello == 1:
+                if e.tag == "Workout" and (a := allenamento(e)):
+                    yield a
+                radice.clear()  # sono milioni di misure: non si tengono in memoria
+        dati = flusso.read(1 << 20)
+    lettore.close()
+
+
+def senza_doppioni(elenco):
+    """Lo stesso allenamento può esserci due volte, salvato da due app: vale quello che dice di più."""
+    tenuti = []
+    for a in sorted(elenco, key=lambda a: dt.datetime.fromisoformat(a["start"])):
+        inizio = dt.datetime.fromisoformat(a["start"])
+        for i in range(len(tenuti) - 1, -1, -1):
+            distanza = inizio - dt.datetime.fromisoformat(tenuti[i]["start"])
+            if distanza > dt.timedelta(minutes=2):
+                tenuti.append(a)
+                break
+            if tenuti[i]["activity"] == a["activity"]:
+                if len(a) > len(tenuti[i]):
+                    tenuti[i] = a
+                break
+        else:
+            tenuti.append(a)
+    return tenuti
+
+
+def importa_salute(file):
+    if zipfile.is_zipfile(file):
+        with zipfile.ZipFile(file) as z:
+            for nome in z.namelist():  # il nome dipende dalla lingua del telefono
+                if nome.lower().endswith(".xml"):
+                    with z.open(nome) as f:
+                        if b"<!DOCTYPE HealthData" not in f.read(4096):
+                            continue
+                    with z.open(nome) as f:
+                        trovati = list(leggi_allenamenti(f))
+                    break
+            else:
+                raise RuntimeError("This is not an Apple Health export")
+    else:
+        with open(file, "rb") as f:
+            trovati = list(leggi_allenamenti(f))
+    trovati = senza_doppioni(trovati)
+    if not trovati:
+        return "No workouts in this export", None
+    tl = Timelinize()
+    tl.apri()
+    lavoro = tl.importa(SALUTE, [scrivi(SALUTE + ".json", {"workouts": trovati})])
+    return "1 workout" if len(trovati) == 1 else f"{len(trovati)} workouts", lavoro
+
+
+def salute_da_sola(file):
+    """Come giro_da_solo: chi chiama deve già avere OCCUPATO."""
+    CORRENTE["fonte"] = SALUTE
+    try:
+        annota(SALUTE, True, *importa_salute(file))
+    except (RuntimeError, OSError) as e:
+        annota(SALUTE, False, str(e))
+    except (xml.etree.ElementTree.ParseError, zipfile.BadZipFile):
+        annota(SALUTE, False, "The file is damaged or incomplete")
+    except Exception:
+        traceback.print_exc()
+        annota(SALUTE, False, "Unexpected error, see the log")
+    finally:
+        os.remove(file)
+        CORRENTE["fonte"] = None
+        OCCUPATO.release()
+
+
 FONTI = {
     "dawarich": dawarich,
     "airtrail": viaggi("airtrail", "/api/flight/list", "flights"),
@@ -522,6 +736,9 @@ FONTI = {
     "immich": immich,
     "whatsapp": whatsapp,
 }
+# si guardano anche di giorno, una volta all'ora: le foto arrivano dal backup notturno di Immich, WhatsApp va letto poco
+DI_GIORNO = ("dawarich", "airtrail", "traintrail", "tracearr")
+ORE = range(7, 24)
 # la scelta in più che hanno alcune app
 SCELTA = {"whatsapp": "gruppi", "tracearr": "musica"}
 
@@ -628,7 +845,7 @@ def annota(nome, bene, testo, lavoro=None):
 
 
 def giro(solo=None):
-    scelte = [n for n in FONTI if attiva(n) and solo in (None, n)]
+    scelte = [n for n in FONTI if attiva(n) and solo in (None, n) and (n in DI_GIORNO or not di_giorno())]
     if not scelte:
         log("nessuna fonte configurata")
         return True
@@ -663,17 +880,18 @@ def giro(solo=None):
 
 OCCUPATO = threading.Lock()
 SCRITTURA = threading.Lock()
-CORRENTE = {"fonte": None}
+CORRENTE = {"fonte": None, "leggero": False}
 
 
-def giro_da_solo(solo=None):
+def giro_da_solo(solo=None, leggero=False):
     """Un giro alla volta. Chi chiama deve già avere OCCUPATO."""
+    CORRENTE["leggero"] = leggero
     try:
         giro(solo)
     except Exception:
         traceback.print_exc()
     finally:
-        CORRENTE["fonte"] = None
+        CORRENTE.update(fonte=None, leggero=False)
         OCCUPATO.release()
 
 
@@ -706,13 +924,39 @@ class Pagina(BaseHTTPRequestHandler):
             return self.rispondi(404, {})
         risultati, c = leggi(RISULTATI), configurazione()
         self.rispondi(200, {
-            "prossimo": prossimo(ENV("SINCRONIZZA_ORA", "05:00"), dt.datetime.now()).astimezone(UTC).isoformat(),
+            "prossimo": prossimo_giro(ENV("SINCRONIZZA_ORA", "05:00"), dt.datetime.now())[0].astimezone(UTC).isoformat(),
             "occupato": OCCUPATO.locked(),
             "corrente": CORRENTE["fonte"],
             "fonti": [{"nome": n, "attiva": attiva(n), "ultimo": risultati.get(n), "url": c.get(n, {}).get("url"),
                        "chiave": bool(c.get(n, {}).get("chiave")), "scelta": bool(c.get(n, {}).get(SCELTA.get(n)))}
-                      for n in FONTI],
+                      for n in FONTI] + [{"nome": SALUTE, "attiva": SALUTE in risultati, "ultimo": risultati.get(SALUTE)}],
         })
+
+    def carica(self):
+        """Riceve l'esportazione dell'app Salute, che può essere molto grande."""
+        manca = int(self.headers.get("Content-Length") or 0)
+        if manca <= 0:
+            return self.rispondi(400, {})
+        if not OCCUPATO.acquire(blocking=False):
+            return self.rispondi(409, {})
+        nome = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=USCITA, prefix=".salute-", delete=False) as f:
+                nome = f.name
+                while manca:
+                    dati = self.rfile.read(min(manca, 1 << 20))
+                    if not dati:
+                        raise OSError("caricamento interrotto")
+                    f.write(dati)
+                    manca -= len(dati)
+        except OSError as e:
+            log("apple_health:", e)
+            if nome:
+                os.remove(nome)
+            OCCUPATO.release()
+            return self.rispondi(400, {})
+        threading.Thread(target=salute_da_sola, args=(nome,), daemon=True).start()
+        self.rispondi(202, {})
 
     def configura(self, nome):
         try:
@@ -724,6 +968,8 @@ class Pagina(BaseHTTPRequestHandler):
         self.rispondi(200, {})
 
     def do_POST(self):
+        if self.path == "/carica/" + SALUTE:
+            return self.carica()
         if self.path.startswith("/config/") and self.path.removeprefix("/config/") in FONTI:
             return self.configura(self.path.removeprefix("/config/"))
         nome = self.path.removeprefix("/ora/") if self.path.startswith("/ora/") else None
@@ -744,19 +990,36 @@ def prossimo(ora, adesso):
     return quando if quando > adesso else quando + dt.timedelta(days=1)
 
 
+def prossimo_giro(ora, adesso):
+    """Quando parte il prossimo giro, e se è uno di quelli leggeri."""
+    tonda = adesso.replace(minute=0, second=0, microsecond=0) + dt.timedelta(hours=1)
+    while tonda.hour not in ORE:
+        tonda += dt.timedelta(hours=1)
+    notte = prossimo(ora, adesso)
+    return (notte, False) if notte <= tonda else (tonda, True)
+
+
 def main():
     if sys.argv[1:] == ["ora"]:
         sys.exit(0 if giro() else 1)
     ora = ENV("SINCRONIZZA_ORA", "05:00")
     log("fonti attive:", ", ".join(n for n in FONTI if attiva(n)) or "nessuna")
     threading.Thread(target=ThreadingHTTPServer(("", PORTA), Pagina).serve_forever, daemon=True).start()
+    for resto in os.listdir(USCITA) if os.path.isdir(USCITA) else ():
+        if resto.startswith(".salute-"):  # un caricamento interrotto da un riavvio
+            os.remove(os.path.join(USCITA, resto))
+    if dt.datetime.now().hour in ORE:
+        time.sleep(60)  # Timelinize sta ancora aprendo l'archivio
+        if OCCUPATO.acquire(blocking=False):
+            giro_da_solo(leggero=True)
     while True:
-        quando = prossimo(ora, dt.datetime.now())
-        log("prossimo giro:", quando.strftime("%Y-%m-%d %H:%M"))
+        quando, leggero = prossimo_giro(ora, dt.datetime.now())
+        if not leggero:
+            log("prossimo giro completo:", quando.strftime("%Y-%m-%d %H:%M"))
         while (manca := (quando - dt.datetime.now()).total_seconds()) > 0:
             time.sleep(min(manca, 300))
         OCCUPATO.acquire()
-        giro_da_solo()
+        giro_da_solo(leggero=leggero)
 
 
 if __name__ == "__main__":

@@ -1087,3 +1087,63 @@ This way, we only add space below a heading if a description is present.
 .alert-description {
 	margin-top: .25rem;
 }
+
+/* messages from WhatsApp look like they do there */
+.chat:has(.chat-whatsapp) {
+	border-radius: 12px;
+	background: #efeae2;
+}
+
+.chat-whatsapp .chat-bubble {
+	position: relative;
+	width: fit-content;
+	max-width: 100%;
+	padding: 6px 10px;
+	border-radius: 0 12px 12px 12px;
+	background: #fff;
+	color: #111b21;
+	box-shadow: 0 1px 1px rgba(11, 20, 26, .13);
+}
+
+.chat-whatsapp .chat-bubble-me {
+	margin-left: auto;
+	border-radius: 12px 0 12px 12px;
+	background: #d9fdd3;
+}
+
+.chat-whatsapp .chat-bubble-title {
+	margin-bottom: 2px;
+}
+
+.chat-whatsapp .message-data-source,
+.chat-whatsapp .row:has(.chat-bubble-me) .message-avatar {
+	display: none;
+}
+
+.chat-whatsapp .message-avatar {
+	margin-top: 0 !important;
+}
+
+.chat-whatsapp .message-avatar .avatar {
+	border-radius: 50%;
+}
+
+.chat-whatsapp .chat-bubble > .message-timestamp {
+	color: #667781;
+	font-size: 11px;
+	line-height: 1.2;
+	text-align: right;
+}
+
+[data-bs-theme="dark"] .chat:has(.chat-whatsapp) {
+	background: #0b141a;
+}
+
+[data-bs-theme="dark"] .chat-whatsapp .chat-bubble {
+	background: #202c33;
+	color: #e9edef;
+}
+
+[data-bs-theme="dark"] .chat-whatsapp .chat-bubble-me {
+	background: #005c4b;
+}

@@ -1,5 +1,15 @@
+.day-map {
+	display: flex;
+	height: clamp(260px, 40vh, 560px);
+	margin-bottom: 20px;
+}
+
+.day-map .map-container {
+	border-radius: 12px !important;
+}
+
 .day-track {
-	--tall: 260px;
+	--tall: clamp(220px, 34vh, 460px);
 	display: flex;
 	align-items: stretch;
 	overflow-x: auto;
@@ -11,12 +21,41 @@
 	opacity: .4;
 }
 
+.day-moment {
+	flex: none;
+	padding-right: 32px;
+}
+
+.day-moment:has(.day-card-photos) {
+	flex-grow: 1;
+}
+
+.day-moment-time {
+	margin: 0 -32px 12px 0;
+	padding-bottom: 8px;
+	border-bottom: 2px solid var(--tblr-border-color);
+	font-size: 18px;
+}
+
+.day-moment:last-child .day-moment-time {
+	margin-right: 0;
+}
+
+.day-moment:hover .day-moment-time {
+	border-color: #e8590c;
+}
+
+.day-cards {
+	display: flex;
+	gap: 8px;
+}
+
 .day-card {
 	flex: none;
 	display: flex;
 	flex-direction: column;
 	width: calc(var(--tall) * var(--wide, 1));
-	padding: 0 16px 0 0;
+	padding: 0;
 	border: 0;
 	background: none;
 	color: inherit;
@@ -28,13 +67,20 @@
 }
 
 .day-card-trip,
-.day-card-messages,
+.day-card-workout,
+.day-card-move,
 .day-card-other {
-	--wide: .85;
+	--wide: .7;
 }
 
-.day-card-map {
-	--wide: 1.4;
+.day-card-messages {
+	--wide: 1.15;
+}
+
+/* the photos take the space that is left */
+.day-card-photos {
+	flex-grow: 1;
+	max-width: calc(var(--tall) * var(--wide, 1) * 1.8);
 }
 
 .day-art {
@@ -59,23 +105,109 @@
 	outline: none;
 }
 
-.map-container.day-art {
-	align-items: stretch;
-}
-
 .day-art > .icon,
 .day-no-image > .icon {
 	width: 48px;
 	height: 48px;
 }
 
-.day-art-trip {
+.day-art-trip,
+.day-art-move {
 	background: var(--tblr-teal-lt);
 	color: var(--tblr-teal);
 }
 
+.day-art-workout {
+	background: var(--tblr-orange-lt);
+	color: var(--tblr-orange);
+}
+
+/* a speech bubble with the chats inside */
 .day-art-messages {
-	gap: 8px;
+	position: relative;
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: center;
+	gap: 12px;
+	padding: 16px;
+	border-radius: 24px 24px 24px 4px;
+	background: var(--tblr-indigo-lt);
+	color: inherit;
+}
+
+.day-art-messages.day-whatsapp {
+	background: #efeae2;
+	color: #111b21;
+	--tblr-secondary: #54656f;
+	--mine: #d9fdd3;
+}
+
+.day-bubble {
+	flex: none;
+	align-self: flex-start;
+	max-width: 88%;
+	margin-top: -4px;
+	padding: 4px 10px;
+	border-radius: 0 10px 10px 10px;
+	background: #fff;
+	color: #111b21;
+	font-size: 13px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.day-bubble-me {
+	align-self: flex-end;
+	border-radius: 10px 0 10px 10px;
+	background: var(--mine, #d5e3f7);
+}
+
+.day-chat {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+
+.day-chat .avatar {
+	flex: none;
+}
+
+.day-chat .avatar .icon {
+	width: 20px;
+	height: 20px;
+}
+
+.day-chat .day-text {
+	min-width: 0;
+}
+
+.day-chat .day-text > * {
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.day-year .day-art-messages {
+	padding: 10px 16px;
+}
+
+.day-year .day-bubble,
+.day-year .day-chat ~ .day-chat ~ .day-chat {
+	display: none;
+}
+
+.day-detail-chats {
+	display: grid;
+	gap: 24px;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 900px));
+	align-items: start;
+}
+
+.day-detail-chats .card {
+	border: 0;
+	box-shadow: none;
 }
 
 .day-image {
@@ -136,10 +268,7 @@
 }
 
 .day-card > .day-text {
-	flex: 1;
-	margin: 16px -16px 0 0;
-	padding: 8px 16px 0 0;
-	border-top: 2px solid var(--tblr-border-color);
+	margin-top: 8px;
 }
 
 .day-time,
@@ -220,7 +349,15 @@
 }
 
 @media (max-width: 767px) {
+	.day-map {
+		height: 240px;
+	}
+
 	.day-track {
 		--tall: 210px;
+	}
+
+	.day-card-photos {
+		max-width: 85vw;
 	}
 }

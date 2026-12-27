@@ -25,7 +25,8 @@ type Options struct {
 }
 
 type gatewayExport struct {
-	Chats []gatewayChat `json:"chats"`
+	Chats  []gatewayChat   `json:"chats"`
+	People []gatewayPerson `json:"people"` // those with a picture, even if they have no new messages
 }
 
 type gatewayChat struct {
@@ -40,6 +41,8 @@ type gatewayPerson struct {
 	ID    string `json:"id"`
 	Phone string `json:"phone"` // only digits, with the country code
 	Name  string `json:"name"`
+
+	Picture string `json:"picture"` // file relative to the folder
 }
 
 type gatewayMessage struct {
@@ -86,6 +89,18 @@ func importGateway(ctx context.Context, dirEntry timeline.DirEntry, params timel
 	var export gatewayExport
 	if err := json.NewDecoder(file).Decode(&export); err != nil {
 		return fmt.Errorf("decoding chats: %w", err)
+	}
+
+	for _, person := range export.People {
+		if person.Picture == "" || person.ID == "" {
+			continue
+		}
+		entity := person.entity()
+		name := path.Clean("/" + person.Picture)[1:] // never outside of the folder
+		entity.NewPicture = func(_ context.Context) (io.ReadCloser, error) {
+			return dirEntry.FS.Open(name)
+		}
+		params.Pipeline <- &timeline.Graph{Entity: &entity}
 	}
 
 	for _, chat := range export.Chats {

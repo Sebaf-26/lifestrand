@@ -1,0 +1,27 @@
+<title>Homelab</title>
+<link rel="stylesheet" href="/resources/css/homelab.css">
+
+<div class="page-header d-print-none">
+	<div class="container-xl">
+		<div class="row g-2 align-items-center">
+			<div class="col">
+				<h2 class="page-title">Homelab</h2>
+			</div>
+			<div class="col-auto">
+				<div id="homelab-views" class="btn-group d-none" role="group" aria-label="What to show">
+					<button class="btn active" data-homelab="changes" aria-pressed="true">Changes</button>
+					<button class="btn" data-homelab="log" aria-pressed="false">Log</button>
+				</div>
+			</div>
+		</div>
+	</div>
+</div>
+
+<div class="page-body">
+	<div class="container-xl">
+		<div id="homelab-setup" class="btn-list mb-4"></div>
+		<div id="homelab-days"></div>
+		<div id="homelab-empty" class="text-secondary d-none"></div>
+		<button id="homelab-more" class="btn d-none">Show older</button>
+	</div>
+</div>

@@ -10,6 +10,8 @@ const integrationInfo = {
 	whatsapp: { title: "WhatsApp", icon: "whatsapp", url: "http://IP:2785", option: "Groups too, up to 60 people" },
 	tracearr: { title: "Tracearr", icon: "tracearr", url: "http://IP:3456", option: "Music too" },
 	immich: { title: "Immich", icon: "immich" },
+	proxmox: { title: "Proxmox", icon: "proxmox", url: "https://IP:8006", guide: true },
+	claude_code: { title: "Claude Code", icon: "claude", what: "Notes on the work done on your servers", guide: true },
 	apple_health: { title: "Apple Health", icon: "apple_health", upload: ".zip,.xml", what: "Workouts, from the export of the Health app" },
 	claude: { title: "Claude", icon: "claude", upload: ".zip,.json", what: "Your chats, from Settings → Privacy → Export data" },
 	chatgpt: { title: "ChatGPT", icon: "chatgpt", upload: ".zip,.json", what: "Your chats, from Settings → Data controls → Export data" },
@@ -18,6 +20,11 @@ const integrationInfo = {
 tlz.pageControllers["/pages/integrations.html"] = {
 	async render() {
 		await refreshIntegrations();
+		const setup = new URLSearchParams(window.location.search).get('setup');
+		if (integrationInfo[setup]?.guide) {
+			history.replaceState(null, null, window.location.pathname); // not again when going back
+			$(`.integration-guide[data-name="${setup}"]`)?.click();
+		}
 	},
 	unload() {
 		clearTimeout(integrationsPoll);
@@ -27,7 +34,7 @@ tlz.pageControllers["/pages/integrations.html"] = {
 
 async function refreshIntegrations() {
 	clearTimeout(integrationsPoll);
-	if ($('#modal-integration.show')) {
+	if ($('#modal-integration.show, #modal-guide.show')) {
 		// a request would take the focus away from what is being written
 		integrationsPoll = setTimeout(refreshIntegrations, 3000);
 		return;
@@ -82,10 +89,10 @@ function integrationCard(source, status, jobs) {
 	let badge = ["On", "bg-green-lt"], text = "Not synced yet";
 	if (!source.attiva) {
 		badge = ["Off", "bg-secondary-lt"];
-		text = info.upload ? info.what : !info.url ? "The photos stay where they are" : source.chiave ? "Connected, but off" : "To be configured";
+		text = info.what ? info.what : !info.url ? "The photos stay where they are" : source.chiave ? "Connected, but off" : "To be configured";
 	} else if (status.corrente == source.nome) {
 		badge = ["Working", "bg-blue-lt"];
-		text = info.upload ? "Reading the export…" : "Downloading what's new…";
+		text = info.what ? "Reading the export…" : "Downloading what's new…";
 	} else if (job && integrationJobActive(job)) {
 		badge = ["Working", "bg-blue-lt"];
 		text = job.state == "started" && job.progress
@@ -121,19 +128,24 @@ function integrationCard(source, status, jobs) {
 	const button = $('.integration-sync', card);
 	button.dataset.name = source.nome;
 	button.disabled = status.occupato;
-	button.classList.toggle('d-none', !source.attiva || !!info.upload);
+	button.classList.toggle('d-none', !source.attiva || !!info.what);
 
 	const configure = $('.integration-configure', card);
 	configure.dataset.name = source.nome;
 	configure.dataset.url = source.url || "";
 	configure.dataset.hasKey = source.chiave ? "1" : "";
 	configure.dataset.option = source.scelta ? "1" : "";
-	configure.classList.toggle('d-none', !info.url);
+	configure.classList.toggle('d-none', !info.url || !!info.guide);
+	const guide = $('.integration-guide', card);
+	guide.dataset.name = source.nome;
+	guide.dataset.url = source.url || "";
+	guide.innerText = source.attiva ? "Set up again" : "Set up";
+	guide.classList.toggle('d-none', !info.guide);
 	const toggle = $('.integration-toggle', card);
 	toggle.dataset.name = source.nome;
 	toggle.dataset.enable = source.attiva ? "" : "1";
 	toggle.innerText = source.attiva ? "Turn off" : "Turn on";
-	toggle.classList.toggle('d-none', !!info.upload || (!source.attiva && !!info.url));
+	toggle.classList.toggle('d-none', !!info.what || (!source.attiva && !!info.url));
 	return card;
 }
 
@@ -216,4 +228,183 @@ on('submit', '#integration-form', async event => {
 	$('#integration-key').value = "";
 	$('#modal-integration').addEventListener('hidden.bs.modal', refreshIntegrations, { once: true });
 	$('#modal-integration [data-bs-dismiss]').click();
+});
+
+// The step-by-step setup, for the apps where something has to be done elsewhere too.
+
+const proxmoxCommand = [
+	"pveum user add lifestrand@pve 2>/dev/null",
+	"pveum acl modify / --users lifestrand@pve --roles PVEAuditor",
+	"pveum user token delete lifestrand@pve app 2>/dev/null",
+	"pveum user token add lifestrand@pve app --privsep 0",
+].join("; ");
+
+const integrationGuides = {
+	proxmox: [
+		{
+			title: "Where is Proxmox?",
+			html: `<label class="form-label" for="guide-url">Copy the address from the browser</label>
+				<input type="text" id="guide-url" class="form-control" inputmode="url" placeholder="https://IP:8006">`,
+			start: guide => $('#guide-url').value = guide.url || "",
+			next: guide => {
+				guide.url = $('#guide-url').value.trim();
+				return guide.url ? "" : "Enter the address";
+			},
+		},
+		{
+			title: "Create a key that can only read",
+			html: `<ol class="ps-3 mb-3">
+					<li>In Proxmox, click one of your nodes on the left</li>
+					<li>Open <strong>Shell</strong></li>
+					<li>Paste this and press Enter</li>
+				</ol>
+				<div class="guide-command"></div>`,
+			start: () => showGuideCommand(proxmoxCommand),
+			next: () => "",
+		},
+		{
+			title: "Paste the key",
+			html: `<p>Proxmox answered with a table. Copy the code next to <strong>value</strong>:</p>
+				<pre class="guide-sample" aria-hidden="true">│ full-tokenid │ lifestrand@pve!app │
+│ <mark>value</mark>        │ <mark>xxxxxxxx-xxxx-xxxx…</mark> │</pre>
+				<label class="form-label" for="guide-key">Key</label>
+				<input type="password" id="guide-key" class="form-control" autocomplete="new-password">`,
+			button: "Connect",
+			async next(guide) {
+				const key = $('#guide-key').value.trim();
+				if (!key) return "Paste the key";
+				const result = await app.IntegrationsConfig({ name: "proxmox", enabled: true, url: guide.url, key });
+				if (!result.saved) return result.reason;
+				app.IntegrationsSync("proxmox").catch(() => {}); // otherwise it's done within an hour
+				return "";
+			},
+		},
+	],
+	claude_code: [
+		{
+			title: "Is there something to leave out?",
+			html: `<label class="form-label" for="guide-words">Words separated by commas, for example a client or a project</label>
+				<input type="text" id="guide-words" class="form-control" autocomplete="off">`,
+			start: guide => $('#guide-words').value = guide.words || "",
+			next: guide => {
+				guide.words = $('#guide-words').value.trim();
+				return "";
+			},
+		},
+		{
+			title: "Turn it on from your Mac",
+			html: `<ol class="ps-3 mb-3">
+					<li>Open <strong>Terminal</strong> on the Mac where you use Claude Code</li>
+					<li>Paste this and press Enter</li>
+					<li>If macOS asks about the local network, choose <strong>Allow</strong></li>
+				</ol>
+				<div class="guide-command"></div>
+				<div class="text-secondary mt-3" role="status"><span class="spinner-border spinner-border-sm me-2"></span>Waiting for the first notes…</div>`,
+			button: "",
+			async start(guide) {
+				const origin = window.location.origin, file = '"$TMPDIR/lifestrand-notes.py"';
+				const words = guide.words ? ` '${guide.words.replaceAll("'", `'\\''`)}'` : "";
+				showGuideCommand(`curl -fsS ${origin}/resources/mac/lifestrand-notes.py -o ${file} && python3 ${file} install ${origin}${words}`);
+				const before = await guideLastTime("claude_code");
+				const step = guide.step;
+				const wait = async () => {
+					if (!$('#modal-guide.show') || guide != currentGuide || guide.step != step) return;
+					const now = await guideLastTime("claude_code");
+					if (now?.quando && now.quando != before?.quando) {
+						return showGuideStep(guide, step + 1);
+					}
+					setTimeout(wait, 2000);
+				};
+				setTimeout(wait, 2000);
+			},
+		},
+	],
+};
+
+let currentGuide;
+
+async function guideLastTime(name) {
+	try {
+		return (await app.Integrations()).status.fonti.find(f => f.nome == name)?.ultimo;
+	} catch {
+		return null;
+	}
+}
+
+function showGuideCommand(command) {
+	const code = document.createElement('code');
+	code.innerText = command;
+	const button = document.createElement('button');
+	button.type = "button";
+	button.className = "btn btn-sm guide-copy";
+	button.innerText = "Copy";
+	$('#modal-guide .guide-command').replaceChildren(code, button);
+}
+
+function showGuideStep(guide, step) {
+	const steps = integrationGuides[guide.name], done = step == steps.length;
+	guide.step = step;
+	$('#guide-app').innerText = integrationInfo[guide.name].title;
+	$('#guide-progress').innerText = done ? "" : `Step ${step + 1} of ${steps.length}`;
+	$('#guide-bar').style.width = `${step / steps.length * 100}%`;
+	$('#guide-step-title').innerText = done ? "Connected" : steps[step].title;
+	$('#guide-body').innerHTML = done ? "" : steps[step].html; // only what is written above
+	$('#guide-error').innerText = "";
+	$('#guide-back').classList.toggle('d-none', step == 0 || done);
+	$('#guide-next').classList.toggle('d-none', done || steps[step].button === "");
+	$('#guide-next').innerText = steps[step]?.button || "Next";
+	$('#guide-done').classList.toggle('d-none', !done);
+	if (!done) steps[step].start?.(guide);
+	$('#guide-body input')?.focus();
+}
+
+on('click', '.integration-guide', event => {
+	const { name, url } = event.target.closest('.integration-guide').dataset;
+	currentGuide = { name, url };
+	showGuideStep(currentGuide, 0);
+});
+
+on('click', '#guide-back', () => showGuideStep(currentGuide, currentGuide.step - 1));
+
+on('submit', '#guide-form', async event => {
+	event.preventDefault();
+	const guide = currentGuide, { step } = guide, button = $('#guide-next');
+	if (button.disabled || step >= integrationGuides[guide.name].length || integrationGuides[guide.name][step].button === "") return;
+	$('#guide-error').innerText = "";
+	button.disabled = true;
+	let problem;
+	try {
+		problem = await integrationGuides[guide.name][step].next(guide);
+	} catch {
+		problem = "The sync service is not responding";
+	}
+	button.disabled = false;
+	if (guide != currentGuide || guide.step != step) return; // closed or gone back in the meantime
+	if (problem) {
+		$('#guide-error').innerText = problem;
+		return;
+	}
+	showGuideStep(guide, step + 1);
+});
+
+on('click', '.guide-copy', async event => {
+	const code = $('.guide-command code');
+	try {
+		await navigator.clipboard.writeText(code.innerText);
+	} catch {
+		// without HTTPS the browser only allows the old way
+		const range = document.createRange();
+		range.selectNodeContents(code);
+		getSelection().removeAllRanges();
+		getSelection().addRange(range);
+		if (!document.execCommand('copy')) return;
+		getSelection().removeAllRanges();
+	}
+	event.target.innerText = "Copied";
+	setTimeout(() => event.target.innerText = "Copy", 2000);
+});
+
+on('click', '#guide-done', () => {
+	$('#modal-guide').addEventListener('hidden.bs.modal', () => navigateSPA("/homelab"), { once: true });
+	$('#modal-guide [data-bs-dismiss]').click();
 });

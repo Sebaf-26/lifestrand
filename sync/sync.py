@@ -9,6 +9,7 @@ finiscono mai nei log.
 import base64
 import datetime as dt
 import hashlib
+import http.client
 import io
 import json
 import mimetypes
@@ -16,6 +17,8 @@ import os
 import random
 import re
 import shutil
+import socket
+import ssl
 import sys
 import tempfile
 import threading
@@ -868,8 +871,265 @@ def importa_chat(app):
     return importa
 
 
+# Proxmox: cosa è cambiato nei suoi nodi, container e macchine virtuali. Si fanno solo letture (GET), e con
+# una chiave a cui Proxmox stesso non permette altro.
+PROXMOX_CHIAVE = re.compile(r"[^@\s!=]+@[\w.-]+![\w.-]+=[0-9a-fA-F-]{36}")
+PROXMOX_UTENTE = "lifestrand@pve!app"  # quello del comando mostrato nella configurazione guidata
+ASSESTAMENTO = 1800  # secondi: prima non si sa ancora se uno spegnimento era un riavvio
+RIUSCITE = ("OK", "WARNINGS", "unexpected status")  # l'ultima è di quando si spegne il nodo stesso
+# cosa vuol dire ogni operazione, e se è una modifica o solo qualcosa da registrare
+OPERAZIONI = {
+    "create": ("created", "change"), "destroy": ("deleted", "change"), "restore": ("restored from a backup", "change"),
+    "clone": ("cloned", "change"), "migrate": ("moved to another node", "change"), "rollback": ("taken back to a snapshot", "change"),
+    "template": ("turned into a template", "change"), "snapshot": ("snapshot taken", "log"), "delsnapshot": ("snapshot deleted", "log"),
+    "start": ("started", "log"), "stop": ("stopped", "log"), "shutdown": ("stopped", "log"), "reboot": ("restarted", "log"),
+    "resume": ("resumed", "log"), "suspend": ("suspended", "log"), "reset": ("restarted", "log"),
+}
+TRASCURABILI = {"description", "digest", "tags", "lock", "meta", "parent", "smbios1", "vmgenid", "snapshots", "pending"}
+DISCO = re.compile(r"(rootfs|mp|scsi|virtio|sata|ide|efidisk|tpmstate)\d*")
+
+
+class SoloQuelCertificato(http.client.HTTPSConnection):
+    """Il certificato di Proxmox è fatto in casa: si ricorda quello della prima volta, e la chiave va solo a lui."""
+
+    def __init__(self, *a, impronta, **k):
+        contesto = ssl.create_default_context()
+        contesto.check_hostname, contesto.verify_mode = False, ssl.CERT_NONE
+        super().__init__(*a, context=contesto, **k)
+        self.impronta = impronta
+
+    def connect(self):
+        super().connect()
+        if hashlib.sha256(self.sock.getpeercert(True)).hexdigest() != self.impronta:
+            self.close()
+            raise RuntimeError("The certificate of Proxmox has changed. If it was you, open Set up again")
+
+
+def impronta_certificato(url):
+    parti = urllib.parse.urlsplit(url)
+    contesto = ssl.create_default_context()
+    contesto.check_hostname, contesto.verify_mode = False, ssl.CERT_NONE
+    with socket.create_connection((parti.hostname, parti.port or 443), timeout=15) as s:
+        with contesto.wrap_socket(s, server_hostname=parti.hostname) as sicura:
+            return hashlib.sha256(sicura.getpeercert(True)).hexdigest()
+
+
+def leggi_proxmox(c, percorso, attesa=60):
+    parti = urllib.parse.urlsplit(c["url"])
+    collegamento = SoloQuelCertificato(parti.hostname, parti.port or 443, timeout=attesa, impronta=c["impronta"])
+    try:
+        collegamento.request("GET", "/api2/json" + percorso, headers={"Authorization": "PVEAPIToken=" + c["chiave"], "Accept": "application/json"})
+        risposta = collegamento.getresponse()
+        corpo = risposta.read()
+        if risposta.status != 200:
+            raise RuntimeError("invalid key" if risposta.status in (401, 403) else f"HTTP {risposta.status} from Proxmox")
+        return json.loads(corpo)["data"]
+    finally:
+        collegamento.close()
+
+
+def configura_proxmox(url, chiave):
+    """Prova indirizzo e chiave, e rifiuta le chiavi che possono modificare qualcosa."""
+    chiave = chiave.removeprefix("PVEAPIToken=").strip()
+    if re.fullmatch(r"[0-9a-fA-F-]{36}", chiave):
+        chiave = f"{PROXMOX_UTENTE}={chiave}"
+    if not PROXMOX_CHIAVE.fullmatch(chiave):
+        raise ValueError("This is not a Proxmox key. Copy the long code in the line “value”")
+    c = {"url": url, "chiave": chiave}
+    try:
+        c["impronta"] = impronta_certificato(url)
+        permessi = leggi_proxmox(c, "/access/permissions", 15)
+    except RuntimeError as e:
+        raise ValueError("Proxmox doesn't accept this key" if "invalid key" in str(e) else str(e)) from None
+    except ssl.SSLError:
+        raise ValueError("Something else than Proxmox is responding at this address") from None
+    except OSError:
+        raise ValueError("The address is not responding") from None
+    except (ValueError, KeyError, TypeError):
+        raise ValueError("Something else than Proxmox is responding at this address") from None
+    concessi = {p for voci in (permessi or {}).values() for p, si in voci.items() if si}
+    if any(not p.endswith(".Audit") for p in concessi):
+        raise ValueError("This key could also make changes. Use one that has only the PVEAuditor role")
+    if not {"Sys.Audit", "VM.Audit"} <= {p for p, si in (permessi or {}).get("/", {}).items() if si}:
+        raise ValueError("This key can't read anything yet: it needs the PVEAuditor role on /")
+    return c
+
+
+def righe_proxmox(compiti, nomi, da, fino):
+    """Dal registro di Proxmox alle righe da leggere: un nodo che riparte è una cosa sola, non una per ogni container."""
+    compiti = sorted((t for t in compiti if t.get("endtime") and t["starttime"] < fino), key=lambda t: t["starttime"])
+    eliminati = {}
+    for t in compiti:
+        if t["type"] in ("vzdestroy", "qmdestroy"):
+            eliminati[t["id"]] = t["starttime"]
+
+    def nome(t):
+        conosciuto = nomi.get(t["id"])
+        # lo stesso numero può essere stato di un altro, prima
+        if conosciuto and not (eliminati.get(t["id"], 0) >= t["starttime"] and not conosciuto.get("eliminato")):
+            return conosciuto["nome"]
+        return ("VM " if t["type"].startswith("q") else "CT ") + t["id"]
+
+    righe, fatti = [], set()
+
+    def riga(t, testo, tipo, bene=True):
+        righe.append({"id": t["upid"], "time": t["starttime"], "kind": tipo, "text": testo, "node": t["node"],
+                      "detail": "" if bene else str(t.get("status") or "")[:200], "failed": not bene})
+
+    for i, t in enumerate(compiti):
+        if t["upid"] in fatti:
+            continue
+        dopo = lambda secondi: (x for x in compiti[i + 1:] if x["starttime"] <= t["starttime"] + secondi and x["node"] == t["node"])
+        tipo, bene = t["type"], str(t.get("status") or "").startswith(RIUSCITE)
+        if tipo in ("startall", "stopall"):
+            fine, riavvio = t["endtime"] + 10, False
+            if tipo == "stopall":
+                acceso = next((x for x in dopo(1800) if x["type"] == "startall"), None)
+                if acceso:
+                    riavvio, fine = True, acceso["endtime"] + 10
+            fatti.update(x["upid"] for x in compiti if x["node"] == t["node"] and t["starttime"] - 5 <= x["starttime"] <= fine
+                         and re.fullmatch("(vz|qm)(start|stop|shutdown)|startall", x["type"]))
+            riga(t, f"{t['node']} " + ("restarted" if riavvio else "started" if tipo == "startall" else "stopped"), "log")
+            continue
+        if tipo == "vzdump":
+            if not bene and not any(r["failed"] and r["node"] == t["node"] and r["text"].startswith("Backup") and t["starttime"] - r["time"] < 7200 for r in righe):
+                riga(t, f"Backup of {nome(t)} failed" if t.get("id") else f"Backup failed on {t['node']}", "log", False)
+            continue
+        if tipo == "resize":
+            riga(t, f"{nome(t)}: disk " + ("resized" if bene else "not resized"), "change" if bene else "log", bene)
+            continue
+        operazione = re.fullmatch("(vz|qm|qmig|ha)(\\w+)", tipo)
+        operazione = {"qmigrate": "migrate", "hamigrate": "migrate"}.get(tipo) or (operazione and operazione[2])
+        if operazione not in OPERAZIONI or not t.get("id"):
+            continue
+        testo, genere = OPERAZIONI[operazione]
+        if operazione in ("stop", "shutdown", "reboot") and bene:
+            # spento e riacceso subito dopo: è un riavvio
+            acceso = next((x for x in dopo(300) if x["id"] == t["id"] and x["type"] in ("vzstart", "qmstart")), None)
+            if acceso and str(acceso.get("status") or "").startswith(RIUSCITE):
+                fatti.add(acceso["upid"])
+                testo = "restarted"
+        riga(t, f"{nome(t)} {testo}" if bene else f"{nome(t)}: not {testo}", genere if bene else "log", bene)
+    return [r for r in righe if r["time"] >= da]
+
+
+def misura(mega):
+    return f"{int(mega) / 1024:g} GB" if int(mega) >= 1024 else f"{mega} MB"
+
+
+def riassunto_configurazione(c):
+    """Solo quello che serve per accorgersi di una modifica: niente note, indirizzi o password."""
+    r = {}
+    for k, v in c.items():
+        v = str(v)
+        if k in ("memory", "swap", "cores", "sockets", "hostname", "name", "onboot"):
+            r[k] = v
+        elif k not in TRASCURABILI and not k.startswith("unused"):
+            grande = re.search(r"\bsize=([\w.]+)", v)
+            r[k] = (grande[1] if grande and DISCO.fullmatch(k) else "") + "|" + hashlib.sha256(v.encode()).hexdigest()[:16]
+    return r
+
+
+def differenze(prima, ora):
+    testi, altro = [], False
+    for k in sorted(prima.keys() | ora.keys()):
+        a, b = prima.get(k), ora.get(k)
+        if a == b:
+            continue
+        if k in ("memory", "swap") and a and b:
+            testi.append(f"{k} {misura(a)} → {misura(b)}")
+        elif k in ("cores", "sockets"):
+            testi.append(f"{k} {a or 'all'} → {b or 'all'}")
+        elif k in ("hostname", "name"):
+            testi.append(f"renamed, it was {a}")
+        elif k == "onboot":
+            testi.append("starts with the server" if b == "1" else "doesn't start with the server anymore")
+        elif re.fullmatch(r"net\d+", k):
+            testi.append("network " + ("added" if not a else "removed" if not b else "changed"))
+        elif DISCO.fullmatch(k):
+            pa, pb = (a or "|").split("|")[0], (b or "|").split("|")[0]
+            testi.append(f"disk {pa} → {pb}" if pa and pb and pa != pb else
+                         ("disk " if pa or pb else "folder ") + ("added" if not a else "removed" if not b else "changed"))
+        else:
+            altro = True
+    if altro:
+        testi.append("other settings changed")
+    return testi
+
+
+def proxmox(tl, stato, adesso):
+    if not conferma(tl, stato):
+        return ANCORA, stato["attesa"]["lavoro"]
+    c, ora = configurazione()["proxmox"], int(adesso.timestamp())
+    leggi_da = lambda percorso: leggi_proxmox(c, percorso)
+    accesi = [n["node"] for n in leggi_da("/nodes") if n.get("status") == "online"]
+    macchine = [m for m in leggi_da("/cluster/resources?type=vm") if m["node"] in accesi]
+
+    nomi, configurazioni, versioni = (stato.setdefault(k, {}) for k in ("nomi", "configurazioni", "versioni"))
+    modifiche = stato.setdefault("modifiche", [])
+
+    def modifica(chi, testi, nodo):
+        modifiche.append({"id": f"{chi}-{ora}", "time": ora, "kind": "change", "text": f"{chi}: {', '.join(testi)}", "node": nodo})
+
+    for nodo in accesi:
+        s = leggi_da(f"/nodes/{nodo}/status")
+        nuova = {"Proxmox": (s.get("pveversion") or "").split("/")[1:2], "kernel": [(s.get("current-kernel") or {}).get("release")]}
+        nuova = {k: v[0] for k, v in nuova.items() if v and v[0]}
+        vecchia = versioni.get(nodo, {})
+        testi = [f"{k} {vecchia[k]} → {v}" for k, v in nuova.items() if vecchia.get(k) not in (None, v)]
+        if testi:
+            modifica(nodo, testi, nodo)
+        versioni[nodo] = nuova
+    presenti = set()
+    for m in macchine:
+        chiave = str(m["vmid"])
+        presenti.add(chiave)
+        nomi[chiave] = {"nome": m.get("name") or chiave}
+        try:
+            nuova = riassunto_configurazione(leggi_da(f"/nodes/{m['node']}/{m['type']}/{chiave}/config"))
+        except RuntimeError:
+            continue  # la si sta spostando o eliminando proprio adesso
+        vecchia = configurazioni.get(chiave)
+        if vecchia is not None and (testi := differenze(vecchia, nuova)):
+            modifica(nomi[chiave]["nome"], testi, m["node"])
+        configurazioni[chiave] = nuova
+    for chiave in set(nomi) - presenti:
+        nomi[chiave]["eliminato"] = True
+        configurazioni.pop(chiave, None)
+
+    da = 0
+    if stato.get("fino_a"):
+        da = int((dt.datetime.fromisoformat(stato["fino_a"]) - SOVRAPPOSIZIONE).timestamp())
+    compiti = []
+    for nodo in accesi:
+        # un'ora in più, che non si importa: serve a capire come sono cominciate le prime righe
+        compiti += leggi_da(f"/nodes/{nodo}/tasks?limit=5000&since={max(da - 3600, 1)}")
+    righe = righe_proxmox(compiti, nomi, da, ora - ASSESTAMENTO) + modifiche
+    if not righe:
+        stato["fino_a"] = adesso.isoformat()
+        return NIENTE, None
+    lavoro = importa_novita(tl, stato, adesso, "proxmox", "proxmox.json", {"homelab": "proxmox", "entries": righe})
+    return ("Up to date", lavoro) if lavoro else (NIENTE, None)
+
+
+def importa_note(file):
+    """I riassunti dei lavori sul server, mandati dal Mac (vedi frontend/resources/mac/lifestrand-notes.py)."""
+    try:
+        with open(file, encoding="utf-8") as f:
+            note = [{"id": str(n["id"]), "time": int(n["time"]), "kind": "note", "text": str(n["text"])[:2000]} for n in json.load(f)["notes"]]
+    except (ValueError, KeyError, TypeError):
+        raise RuntimeError("These are not notes from Claude Code") from None
+    if not note:
+        return "Connected, no notes yet", None
+    tl = Timelinize()
+    tl.apri()
+    lavoro = tl.importa(NOTE, [scrivi(NOTE + ".json", {"homelab": NOTE, "entries": note})])
+    return "1 note" if len(note) == 1 else f"{len(note)} notes", lavoro
+
+
 # le app che non si possono interrogare: si carica il file che esportano
-CARICATE = {SALUTE: importa_salute, **{app: importa_chat(app) for app in CHAT}}
+NOTE = "claude_code"
+CARICATE = {SALUTE: importa_salute, NOTE: importa_note, **{app: importa_chat(app) for app in CHAT}}
 
 
 def carica_da_solo(nome, file):
@@ -897,9 +1157,10 @@ FONTI = {
     "tracearr": tracearr,
     "immich": immich,
     "whatsapp": whatsapp,
+    "proxmox": proxmox,
 }
 # si guardano anche di giorno, una volta all'ora: le foto arrivano dal backup notturno di Immich, WhatsApp va letto poco
-DI_GIORNO = ("dawarich", "airtrail", "traintrail", "tracearr")
+DI_GIORNO = ("dawarich", "airtrail", "traintrail", "tracearr", "proxmox")
 ORE = range(7, 24)
 # la scelta in più che hanno alcune app
 SCELTA = {"whatsapp": "gruppi", "tracearr": "musica"}
@@ -946,7 +1207,9 @@ def configura(nome, dati):
     url = str(dati.get("url") or "").strip().rstrip("/")
     chiave = str(dati.get("chiave") or "").strip()
     if url and "://" not in url:
-        url = "http://" + url
+        url = ("https://" if nome == "proxmox" else "http://") + url
+    if nome == "proxmox":
+        url = url.split("#")[0].rstrip("/")  # l'indirizzo copiato dal browser ha in più la pagina aperta
     try:
         parti = urllib.parse.urlsplit(url)
         valido = parti.scheme in ("http", "https") and parti.hostname and "@" not in parti.netloc and (parti.port or True)
@@ -961,6 +1224,11 @@ def configura(nome, dati):
         chiave = vecchia["chiave"]
     if not chiave.isascii() or not chiave.isprintable():
         raise ValueError("The API key contains invalid characters")
+    if nome == "proxmox":
+        if parti.scheme != "https":
+            raise ValueError("The address of Proxmox starts with https://")
+        c[nome] = {**configura_proxmox(url, chiave), "accesa": True}
+        return salva_configurazione(c)
     percorso, giusta = PROVE[nome]
     try:
         if nome == "whatsapp":
@@ -1168,7 +1436,7 @@ def main():
     log("fonti attive:", ", ".join(n for n in FONTI if attiva(n)) or "nessuna")
     threading.Thread(target=ThreadingHTTPServer(("", PORTA), Pagina).serve_forever, daemon=True).start()
     for resto in os.listdir(USCITA) if os.path.isdir(USCITA) else ():
-        if resto.startswith(".salute-"):  # un caricamento interrotto da un riavvio
+        if resto.startswith((".salute-", ".caricato-")):  # un caricamento interrotto da un riavvio
             os.remove(os.path.join(USCITA, resto))
     if dt.datetime.now().hour in ORE:
         time.sleep(60)  # Timelinize sta ancora aprendo l'archivio

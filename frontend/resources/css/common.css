@@ -205,6 +205,13 @@ a parent div. this takes care of that by removing the >. */
 
 
 
+/* when the menu needs all the room, the picture is enough */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+	.repo-owner {
+		display: none !important;
+	}
+}
+
 header .logo {
 	width: 140px;
 	max-height: 1.5em;

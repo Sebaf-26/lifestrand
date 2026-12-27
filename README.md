@@ -4,7 +4,7 @@
 </picture>
 <hr>
 
-**Lifestrand is a fork of [Timelinize](https://github.com/timelinize/timelinize)** by Matthew Holt and contributors. It adds a day-by-day horizontal timeline and automatic imports from self-hosted apps (Dawarich, Immich, AirTrail, TrainTrail, Tracearr, OpenWA), Apple Health, and chats with Claude and ChatGPT. It is not affiliated with the original project: see the [changelog](CHANGELOG.md) for what is different.
+**Lifestrand is a fork of [Timelinize](https://github.com/timelinize/timelinize)** by Matthew Holt and contributors. It adds a day-by-day horizontal timeline and automatic imports from self-hosted apps (Dawarich, Immich, AirTrail, TrainTrail, Tracearr, OpenWA, Proxmox), Apple Health, and chats with Claude and ChatGPT. A separate Homelab section keeps track of what changed on your servers. It is not affiliated with the original project: see the [changelog](CHANGELOG.md) for what is different.
 
 Organize your photos & videos, chats & messages, location history, social media content, contacts, and more into a single cohesive timeline on your own computer where you can keep them alive and own them forever.
 

@@ -5,6 +5,10 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 ## 2026-12-27
 
 ### Aggiunto
+- Sezione «Homelab»: cosa è cambiato sui propri server e perché, separata dalla giornata. «Changes» ha le modifiche (memoria, dischi, rete, versioni, container creati o eliminati) e le note sui lavori fatti con Claude Code; «Log» ha accensioni, riavvii e backup falliti.
+- Proxmox, in sola lettura: una chiave che potrebbe anche modificare qualcosa viene rifiutata.
+- Note di Claude Code: un piccolo programma per Mac manda ogni ora solo il riassunto finale dei lavori che hanno modificato un server di casa, mai le chat o i comandi. Si possono scegliere parole da lasciare fuori.
+- Configurazione guidata passo passo per Proxmox e Claude Code.
 - Le chat con Claude e ChatGPT: si carica lo zip della loro esportazione in Import/Integrations e ogni chat ha la sua bolla nella giornata. Si leggono e si cercano anche in Conversations. Caricando un'esportazione più nuova entrano solo i messaggi che mancano.
 - Il profilo si può modificare: nome, foto, paese dove si abita, data e luogo di nascita, con «Edit» nella pagina di ogni persona.
 - Allenamenti dell'app Salute dell'iPhone (corsa, camminata, bici, pesi…) con durata, distanza e calorie: si carica la sua esportazione dalla pagina Integrazioni. Di tutti gli altri dati sanitari non si conserva niente.

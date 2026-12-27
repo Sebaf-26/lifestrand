@@ -1,4 +1,5 @@
 <title>Import/Integrations</title>
+<link rel="stylesheet" href="/resources/css/homelab.css">
 
 <div class="page-header d-print-none">
 	<div class="container-xl">
@@ -75,6 +76,29 @@
 	</div>
 </div>
 
+<div id="modal-guide" class="modal modal-blur fade" tabindex="-1" role="dialog" aria-labelledby="guide-app" aria-hidden="true">
+	<div class="modal-dialog modal-dialog-centered" role="document">
+		<form id="guide-form" class="modal-content" autocomplete="off">
+			<div class="modal-header">
+				<h5 class="modal-title" id="guide-app"></h5>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+			</div>
+			<div class="progress progress-sm rounded-0"><div id="guide-bar" class="progress-bar"></div></div>
+			<div class="modal-body">
+				<div id="guide-progress" class="text-secondary small"></div>
+				<h3 id="guide-step-title" class="mb-3" aria-live="polite"></h3>
+				<div id="guide-body"></div>
+				<p id="guide-error" class="text-danger mt-3 mb-0" role="alert"></p>
+			</div>
+			<div class="modal-footer">
+				<button type="button" id="guide-back" class="btn me-auto">Back</button>
+				<button type="submit" id="guide-next" class="btn btn-primary">Next</button>
+				<button type="button" id="guide-done" class="btn btn-primary d-none">Open Homelab</button>
+			</div>
+		</form>
+	</div>
+</div>
+
 <template id="tpl-integration">
 	<div class="col-sm-6 col-lg-3">
 		<div class="card h-100">
@@ -89,6 +113,7 @@
 				<div class="btn-list mt-auto">
 					<button class="btn btn-sm integration-sync">Sync now</button>
 					<button class="btn btn-sm integration-configure" data-bs-toggle="modal" data-bs-target="#modal-integration">Configure</button>
+					<button class="btn btn-sm integration-guide" data-bs-toggle="modal" data-bs-target="#modal-guide"></button>
 					<button class="btn btn-sm integration-toggle"></button>
 					<label class="btn btn-sm integration-upload d-none">Upload export<input type="file" class="visually-hidden"></label>
 				</div>

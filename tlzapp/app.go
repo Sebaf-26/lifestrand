@@ -327,7 +327,9 @@ func (app *App) startPythonServer(host string, port int) error {
 	cmd.Dir = projectPath
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	cmd.Env = append(os.Environ(), "UV_PROJECT_ENVIRONMENT="+venvPath)
+	cmd.Env = append(os.Environ(),
+		"UV_PROJECT_ENVIRONMENT="+venvPath,
+		"UV_PYTHON=3.13.7") // 3.13.8, the default for this version of uv, can't load PyTorch (inspect.getsource is broken)
 	app.pyServerMu.Lock()
 	app.pyServer = cmd
 	app.pyServerMu.Unlock()

@@ -991,7 +991,8 @@ func (tl *Timeline) CancelJob(ctx context.Context, jobID uint64) error {
 		// its context), and we should resume interrupted jobs at startup,
 		// but might as well allow them here since it's no matter
 		job.State = JobAborted
-		_, err = tl.db.WritePool.ExecContext(ctx, `UPDATE jobs SET state=? WHERE id=?`, job.State, jobID) // TODO: LIMIT 1
+		// this has to use the transaction: it holds the only connection that can write
+		_, err = tx.ExecContext(ctx, `UPDATE jobs SET state=? WHERE id=?`, job.State, jobID) // TODO: LIMIT 1
 		if err != nil {
 			return fmt.Errorf("updating job state: %w", err)
 		}

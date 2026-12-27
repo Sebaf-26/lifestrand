@@ -253,11 +253,17 @@ DA_SALTARE = {"call", "revoked", "order", "product", "masked", "unknown"}
 def openwa(c):
     """Letture da OpenWA, al massimo una al secondo."""
     def leggi_da(percorso, metodo=None, attesa=300, **parametri):
-        time.sleep(1.1)
         q = "?" + urllib.parse.urlencode(parametri) if parametri else ""
-        risposta, _ = richiesta(c["url"] + "/api/" + percorso + q, intestazioni={"X-API-Key": c["chiave"]},
-                                metodo=metodo, attesa=attesa)
-        return risposta
+        for pausa in (1.1, 15, 30, 60):
+            time.sleep(pausa)
+            try:
+                risposta, _ = richiesta(c["url"] + "/api/" + percorso + q, intestazioni={"X-API-Key": c["chiave"]},
+                                        metodo=metodo, attesa=attesa)
+                return risposta
+            except RuntimeError as e:
+                # 409 e 503: WhatsApp Web si sta ricaricando; 429: troppe richieste
+                if pausa == 60 or not re.match("HTTP (409|429|503) ", str(e)):
+                    raise
     return leggi_da
 
 

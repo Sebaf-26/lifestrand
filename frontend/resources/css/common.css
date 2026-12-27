@@ -342,7 +342,22 @@ dfn {
 
 
 .dropdown-menu .recent-jobs-list {
-	min-width: 450px;
+	width: 420px;
+	max-width: calc(100vw - 2rem);
+	max-height: 70vh;
+	overflow-y: auto;
+}
+
+/* on a phone, the panel would go off the screen */
+@media (max-width: 767.98px) {
+	#jobs-link + .dropdown-menu {
+		position: fixed !important;
+		inset: 5.5rem 1rem auto 1rem !important;
+		transform: none !important;
+	}
+	#jobs-link + .dropdown-menu .recent-jobs-list {
+		width: auto;
+	}
 }
 
 /*

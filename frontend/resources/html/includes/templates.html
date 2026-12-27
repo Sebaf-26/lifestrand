@@ -390,6 +390,34 @@
 	</tr>
 </template>
 
+<template id="tpl-activity">
+	<div class="list-group-item activity-row">
+		<div class="d-flex align-items-start">
+			<span class="avatar avatar-sm me-3 bg-transparent shadow-none activity-icon"></span>
+			<span class="avatar avatar-sm me-3 bg-transparent shadow-none activity-icon-generic">
+				<svg xmlns="http://www.w3.org/2000/svg" class="icon m-0" width="24" height="24" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round">
+					<path stroke="none" d="M0 0h24v24H0z" fill="none" />
+					<path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" />
+					<path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" />
+				</svg>
+			</span>
+			<div class="flex-fill" style="min-width: 0">
+				<a class="fw-bold text-body d-block activity-title"></a>
+				<div class="text-secondary activity-text"></div>
+				<div class="progress progress-sm mt-2">
+					<div class="progress-bar"></div>
+				</div>
+				<div class="btn-list mt-2">
+					<button class="btn btn-sm d-none" data-activity="pause">Pausa</button>
+					<button class="btn btn-sm btn-primary d-none" data-activity="resume">Riprendi</button>
+					<button class="btn btn-sm btn-primary d-none" data-activity="retry">Riprova</button>
+					<button class="btn btn-sm d-none" data-activity="cancel">Annulla</button>
+				</div>
+			</div>
+		</div>
+	</div>
+</template>
+
 <template id="tpl-job-preview">
 	<div class="row align-items-center job-preview">
 		<div class="col-auto job-icon">

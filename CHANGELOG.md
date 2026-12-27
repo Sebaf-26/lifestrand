@@ -13,10 +13,13 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Indirizzi e chiavi API si scrivono nella pagina Integrazioni e vengono provati prima di salvarli. Le variabili dello stack servono solo al primo avvio.
 
 ### Modificato
+- Il riquadro dei lavori ora si chiama Attività: dice in italiano cosa sta succedendo, da quale app, a che punto è e quanto manca, e permette di riprendere un'importazione che si è fermata.
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 
 ### Corretto
 - Un'importazione interrotta da un aggiornamento dello stack restava ferma per sempre: ora riprende.
+- Annullare un lavoro fermo bloccava il programma.
+- La ricerca per significato non partiva con Python 3.13.8 e il suo lavoro restava fermo allo 0% senza dire niente.
 - Richiedere un'importazione già in coda dava errore.
 
 ## 2026-12-26

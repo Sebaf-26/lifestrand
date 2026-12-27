@@ -322,52 +322,6 @@ function unfreezePage(modal) {
 	}
 }
 
-// renderJobInNav adds a preview of the job to the global nav dropdown, if it isn't there already.
-function renderJobInNav(job) {
-	for (const listElem of $$('.recent-jobs-list')) {
-		// don't duplicate job preview elements; normally, renderJobPreview()
-		// does this for us, but we are wrapping the container for the sake of
-		// display in the navbar dropdown, which is a list-group, so we have
-		// to check for duplicates ourselves
-		if ($(`.job-preview.job-id-${job.id}`, listElem)) {
-			continue;
-		}
-		const listItemWrapperElem = document.createElement('div');
-		listItemWrapperElem.classList.add('list-group-item');
-		renderJobPreview(listItemWrapperElem, job);
-		listElem.prepend(listItemWrapperElem);
-	}
-}
-
-// renderUnfinishedJobsInNav fills the global nav dropdown with jobs that aren't done
-// yet. Running jobs show up there by themselves because they log their status, but
-// jobs that are paused or waiting don't log anything, so we have to ask for them.
-async function renderUnfinishedJobsInNav(repo) {
-	const unfinishedStates = ["queued", "started", "paused", "interrupted"];
-
-	let jobs;
-	try {
-		jobs = await app.Jobs({ repo_id: repo.instance_id, most_recent: 100 });
-	} catch (err) {
-		// the server also returns an error if there are no jobs yet
-		console.debug("No recent jobs:", repo.instance_id, err);
-		return;
-	}
-
-	// most recent comes first, but each one gets added to the top of the list
-	for (const job of jobs.reverse()) {
-		if (!unfinishedStates.includes(job.state)) {
-			continue;
-		}
-		// if the job is already in the list, it got there by a newer status update
-		if ($(`.recent-jobs-list .job-preview.job-id-${job.id}`)) {
-			continue;
-		}
-		renderJobInNav(job);
-		jobProgressUpdate(job);
-	}
-}
-
 function connectLog() {
 	// this sentinel value is used to avoid overlapping setTimeouts, and thus
 	// extra calls to connectLog, by both onerror and onclose being invoked

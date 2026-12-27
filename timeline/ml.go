@@ -423,6 +423,7 @@ type embeddingJobCheckpoint struct {
 
 func pythonServerReady(ctx context.Context, wait bool) bool {
 	healthCheckURL := pyServerURL("/health-check")
+	started := time.Now()
 
 	for {
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, healthCheckURL, nil)
@@ -436,7 +437,9 @@ func pythonServerReady(ctx context.Context, wait bool) bool {
 			return true
 		}
 
-		if !wait {
+		// the first time it has to download a few GB, but if it can't start, don't wait forever
+		const maxWait = 20 * time.Minute
+		if !wait || time.Since(started) > maxWait {
 			return false
 		}
 

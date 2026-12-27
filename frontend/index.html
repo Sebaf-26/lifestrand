@@ -65,6 +65,7 @@
 		<script src="/resources/js/modals.js" defer></script>
 		<script src="/resources/js/controllers.js"></script>
 		<script src="/resources/js/jobs.js"></script>
+		<script src="/resources/js/activity.js"></script>
 
 
 
@@ -170,7 +171,7 @@
 						<!-- Jobs -->
 						<div class="nav-item dropdown d-flex me-3">
 							<a id="jobs-link" class="nav-link px-0" data-bs-toggle="dropdown"
-								tabindex="-1" aria-label="Jobs" title="Jobs">
+								data-bs-auto-close="outside" tabindex="-1" aria-label="Attività" title="Attività">
 								<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
 									stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
 									class="icon icon-tabler icons-tabler-outline icon-tabler-blocks">
@@ -178,14 +179,15 @@
 									<path d="M14 4a1 1 0 0 1 1 -1h5a1 1 0 0 1 1 1v5a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1z" />
 									<path d="M3 14h12a2 2 0 0 1 2 2v3a2 2 0 0 1 -2 2h-10a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2h3a2 2 0 0 1 2 2v12" />
 								</svg>
+								<span id="activity-dot" class="badge bg-green badge-dot d-none"></span>
 							</a>
 							<div class="dropdown-menu dropdown-menu-arrow dropdown-menu-end dropdown-menu-card" data-bs-theme="light">
 								<div class="card">
 									<div class="card-header">
-										<h3 class="card-title">Jobs</h3>
+										<h3 class="card-title">Attività</h3>
 									</div>
 									<div class="list-group list-group-flush list-group-hoverable recent-jobs-list">
-
+										<div class="list-group-item text-secondary activity-empty">Nessuna attività in corso</div>
 									</div>
 								</div>
 							</div>

@@ -393,16 +393,9 @@ function openDayCard(el, card) {
 	const close = el.getAttribute('aria-expanded') == 'true';
 	$$('.day-card[aria-expanded="true"]').forEach(other => other.setAttribute('aria-expanded', 'false'));
 	detail.replaceChildren();
-	detail.classList.add('d-none');
-	$('#day-track').append(detail);
+	detail.classList.toggle('d-none', close);
 	if (close) return;
 	el.setAttribute('aria-expanded', 'true');
-	// it opens below the row of what was clicked
-	let last = el;
-	while (last.nextElementSibling?.classList.contains('day-card') && last.nextElementSibling.offsetTop == el.offsetTop) {
-		last = last.nextElementSibling;
-	}
-	last.after(detail);
 
 	const link = item => {
 		const a = document.createElement('a');
@@ -594,7 +587,8 @@ async function showDay(date) {
 	$('#day-map').replaceChildren(...(path?.element ? [path.element] : []));
 	$('#day-map').classList.toggle('d-none', !path?.element);
 	$('#day-km').innerText = path?.km ? `${Math.round(path.km).toLocaleString('en')} km` : "";
-	$('#day-track').replaceChildren(...moments.flatMap(moment => dayCards(moment.things)).map(dayCardElement), $('#day-detail'));
+	$('#day-track').replaceChildren(...moments.flatMap(moment => dayCards(moment.things)).map(dayCardElement));
+	$('#day-track').scrollLeft = 0;
 	$('#day-track').classList.remove('day-loading');
 	$('#day-track').classList.toggle('d-none', !moments.length);
 	$('#day-empty').classList.toggle('d-none', moments.length > 0 || !!path?.element);

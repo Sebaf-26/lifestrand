@@ -8,15 +8,23 @@
 	border-radius: 12px !important;
 }
 
-/* a single line of time, that goes on in the next row */
+/* a single line of time, that scrolls through the day */
 .day-track {
 	--tall: clamp(200px, 24vh, 280px);
 	display: flex;
-	flex-wrap: wrap;
-	gap: 28px 12px;
-	overflow-x: clip;
-	padding-bottom: 16px;
+	gap: 12px;
+	overflow-x: auto;
+	padding: 0 4px 16px;
 	transition: opacity .2s linear;
+}
+
+/* the line goes on after the last thing */
+.day-track::after {
+	content: "";
+	flex: 1;
+	height: 2px;
+	margin: 6px 0 0 -12px;
+	background: var(--tblr-border-color);
 }
 
 .day-track.day-loading {
@@ -53,7 +61,7 @@
 
 .day-when::before {
 	top: 6px;
-	width: 100vw;
+	width: calc(100% + 12px);
 	height: 2px;
 	background: var(--tblr-border-color);
 }
@@ -297,8 +305,7 @@
 }
 
 .day-detail {
-	flex: 0 0 100%;
-	min-width: 0;
+	margin-top: 8px;
 	padding: 16px;
 	border-radius: 12px;
 	background: var(--tblr-bg-surface);
@@ -372,11 +379,7 @@
 		--tall: 170px;
 	}
 
-	.day-card {
-		flex-grow: 1;
-	}
-
 	.day-card-photos {
-		max-width: 100%;
+		max-width: 85vw;
 	}
 }

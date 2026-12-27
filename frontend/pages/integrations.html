@@ -1,14 +1,14 @@
-<title>Integrazioni</title>
+<title>Integrations</title>
 
 <div class="page-header d-print-none">
 	<div class="container-xl">
 		<div class="row g-2 align-items-center">
 			<div class="col">
-				<h2 class="page-title">Integrazioni</h2>
+				<h2 class="page-title">Integrations</h2>
 				<div id="integrations-next" class="text-secondary mt-1"></div>
 			</div>
 			<div class="col-auto">
-				<button id="integrations-sync-all" class="btn btn-primary d-none">Sincronizza tutto</button>
+				<button id="integrations-sync-all" class="btn btn-primary d-none">Sync all</button>
 			</div>
 		</div>
 	</div>
@@ -19,29 +19,29 @@
 		<div id="integrations-message" class="text-secondary" role="status"></div>
 		<div id="integrations-list" class="row row-cards"></div>
 
-		<h2 class="mt-5 mb-3">Aggiungi a mano</h2>
+		<h2 class="mt-5 mb-3">Add by hand</h2>
 		<div class="row row-cards">
 			<div class="col-sm-6 col-lg-4">
 				<a href="/import" class="card card-link h-100">
 					<div class="card-body">
-						<h3 class="card-title mb-1">File e cartelle</h3>
-						<div class="text-secondary">WhatsApp, Spotify, calendari, Google, Instagram e Facebook</div>
+						<h3 class="card-title mb-1">Files and folders</h3>
+						<div class="text-secondary">WhatsApp, Spotify, calendars, Google, Instagram and Facebook</div>
 					</div>
 				</a>
 			</div>
 			<div class="col-sm-6 col-lg-4">
 				<a href="/folder" class="card card-link h-100">
 					<div class="card-body">
-						<h3 class="card-title mb-1">Una tua cartella</h3>
-						<div class="text-secondary">Foto scansionate, lettere, filmini</div>
+						<h3 class="card-title mb-1">A folder of yours</h3>
+						<div class="text-secondary">Scanned photos, letters, home movies</div>
 					</div>
 				</a>
 			</div>
 			<div class="col-sm-6 col-lg-4">
 				<a href="/guide" class="card card-link h-100">
 					<div class="card-body">
-						<h3 class="card-title mb-1">Come scaricare i tuoi dati</h3>
-						<div class="text-secondary">Google, Facebook, Apple e Instagram, passo per passo</div>
+						<h3 class="card-title mb-1">How to download your data</h3>
+						<div class="text-secondary">Google, Facebook, Apple and Instagram, step by step</div>
 					</div>
 				</a>
 			</div>
@@ -54,12 +54,12 @@
 		<form id="integration-form" class="modal-content" autocomplete="off">
 			<div class="modal-header">
 				<h5 class="modal-title" id="integration-form-title"></h5>
-				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Chiudi"></button>
+				<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
 			</div>
 			<div class="modal-body">
-				<label class="form-label" for="integration-url">Indirizzo</label>
+				<label class="form-label" for="integration-url">Address</label>
 				<input type="text" id="integration-url" class="form-control mb-3" inputmode="url" required>
-				<label class="form-label" for="integration-key">Chiave API</label>
+				<label class="form-label" for="integration-key">API key</label>
 				<input type="password" id="integration-key" class="form-control" autocomplete="new-password">
 				<label class="form-check mt-3 mb-0 d-none" id="integration-option-row">
 					<input type="checkbox" class="form-check-input" id="integration-option">
@@ -68,8 +68,8 @@
 				<p id="integration-error" class="text-danger mt-3 mb-0" role="alert"></p>
 			</div>
 			<div class="modal-footer">
-				<button type="button" class="btn me-auto" data-bs-dismiss="modal">Annulla</button>
-				<button type="submit" class="btn btn-primary">Salva</button>
+				<button type="button" class="btn me-auto" data-bs-dismiss="modal">Cancel</button>
+				<button type="submit" class="btn btn-primary">Save</button>
 			</div>
 		</form>
 	</div>
@@ -87,8 +87,8 @@
 				<div class="integration-text"></div>
 				<div class="integration-when text-secondary small mb-3"></div>
 				<div class="btn-list mt-auto">
-					<button class="btn btn-sm integration-sync">Sincronizza ora</button>
-					<button class="btn btn-sm integration-configure" data-bs-toggle="modal" data-bs-target="#modal-integration">Configura</button>
+					<button class="btn btn-sm integration-sync">Sync now</button>
+					<button class="btn btn-sm integration-configure" data-bs-toggle="modal" data-bs-target="#modal-integration">Configure</button>
 					<button class="btn btn-sm integration-toggle"></button>
 				</div>
 			</div>

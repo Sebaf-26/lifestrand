@@ -35,7 +35,7 @@ const mutationObs = new MutationObserver(function(mutations) {
 
 function addrBarPathToPagePath(userFriendlyPath) {
 	if (userFriendlyPath == "/") {
-		userFriendlyPath = "/dashboard"
+		userFriendlyPath = "/today"
 	}
 	return `/pages${userFriendlyPath}.html`;
 }
@@ -144,6 +144,13 @@ async function navigateSPA(addrBarDestination, scrollToTop) {
 			// update URL bar and history
 			if (!skipPushState) {
 				history.pushState(null, null, addrBarDestination);
+			}
+
+			// show in the menu which page this is
+			for (const link of $$('#navbar-menu a[href]')) {
+				const current = link.getAttribute('href') == splitPathAndQueryString(addrBarDestination).path;
+				link.classList.toggle('active', current);
+				current ? link.setAttribute('aria-current', 'page') : link.removeAttribute('aria-current');
 			}
 
 			// replace page content

@@ -267,44 +267,6 @@ tlz.pageControllers = {
 		}
 	},
 
-	"/pages/timeline.html": {
-		load() {
-			newEntitySelect($('.entity-input'), 1);
-
-			$('.filter').prepend(newDatePicker({
-				passthru: {
-					range: false
-				},
-				rangeToggle: true,
-				time: false,
-				timeToggle: true,
-				proximity: false,
-				vertical: true
-			}));
-		},
-		async render() {
-			// figure out the most recent day with content, and use that as the default/initial timeline
-			const presearchParams = {sort: "DESC"};
-			commonFilterSearchParams(presearchParams);
-			if (!presearchParams.start_timestamp && !presearchParams.end_timestamp && !presearchParams.timestamp) {
-				const presearch = await app.SearchItems({
-					...presearchParams,
-					limit: 1,
-					flat: true
-				});
-				if (presearch?.items?.length) {
-					$('.filter .date-input').datepicker.selectDate(presearch.items[0].timestamp);
-				}
-			}
-
-			const groups = await loadAllGroups();
-
-			console.log("ALL GROUPS:", groups)
-
-			$('.filter-results').replaceChildren(renderTimelineGroups(groups));
-		}
-	},
-
 	"/pages/job.html": {
 		load() {
 			$('.navbar').classList.add('navbar-overlap');

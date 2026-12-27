@@ -6,8 +6,8 @@ const integrationInfo = {
 	dawarich: { title: "Dawarich", icon: "geojson", url: "http://IP:3000" },
 	airtrail: { title: "AirTrail", icon: "airtrail", url: "http://IP:8099" },
 	traintrail: { title: "TrainTrail", icon: "traintrail", url: "http://IP:8089" },
-	whatsapp: { title: "WhatsApp", icon: "whatsapp", url: "http://IP:2785", option: "Anche i gruppi, fino a 60 persone" },
-	tracearr: { title: "Tracearr", icon: "tracearr", url: "http://IP:3456", option: "Anche la musica" },
+	whatsapp: { title: "WhatsApp", icon: "whatsapp", url: "http://IP:2785", option: "Groups too, up to 60 people" },
+	tracearr: { title: "Tracearr", icon: "tracearr", url: "http://IP:3456", option: "Music too" },
 	immich: { title: "Immich", icon: "immich" },
 };
 
@@ -50,9 +50,9 @@ async function refreshIntegrations() {
 	$('#integrations-sync-all').classList.toggle('d-none', !status?.fonti.some(f => f.attiva));
 	$('#integrations-list').classList.toggle('d-none', !status);
 	$('#integrations-message').innerText = status ? ""
-		: result ? "Il servizio di sincronizzazione non è configurato." : "Il servizio di sincronizzazione non risponde.";
+		: result ? "The sync service is not configured." : "The sync service is not responding.";
 	if (status) {
-		$('#integrations-next').innerText = `Prossima sincronizzazione automatica: ${integrationTime(status.prossimo)}`;
+		$('#integrations-next').innerText = `Next automatic sync: ${integrationTime(status.prossimo)}`;
 		$('#integrations-sync-all').disabled = status.occupato;
 		$('#integrations-list').replaceChildren(...status.fonti.map(f => integrationCard(f, status, jobs)));
 	}
@@ -66,7 +66,7 @@ function integrationJobActive(job) {
 }
 
 function integrationTime(iso) {
-	return luxon.DateTime.fromISO(iso).setLocale('it').toLocaleString({ weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+	return luxon.DateTime.fromISO(iso).setLocale('en-GB').toLocaleString({ weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 }
 
 function integrationCard(source, status, jobs) {
@@ -75,25 +75,25 @@ function integrationCard(source, status, jobs) {
 	const job = jobs?.find(j => j.id == source.ultimo?.lavoro);
 	const last = source.ultimo;
 
-	let badge = ["Attiva", "bg-green-lt"], text = "Non ancora sincronizzata";
+	let badge = ["On", "bg-green-lt"], text = "Not synced yet";
 	if (!source.attiva) {
-		badge = ["Spenta", "bg-secondary-lt"];
-		text = !info.url ? "Le foto restano dove sono" : source.chiave ? "Collegata, ma spenta" : "Da configurare";
+		badge = ["Off", "bg-secondary-lt"];
+		text = !info.url ? "The photos stay where they are" : source.chiave ? "Connected, but off" : "To be configured";
 	} else if (status.corrente == source.nome) {
-		badge = ["In corso", "bg-blue-lt"];
-		text = "Sto scaricando le novità…";
+		badge = ["Working", "bg-blue-lt"];
+		text = "Downloading what's new…";
 	} else if (job && integrationJobActive(job)) {
-		badge = ["In corso", "bg-blue-lt"];
+		badge = ["Working", "bg-blue-lt"];
 		text = job.state == "started" && job.progress
-			? `Importazione: ${job.progress.toLocaleString('it')}${job.total ? ` di ${job.total.toLocaleString('it')}` : ""}`
-			: "Importazione in attesa";
+			? `Importing: ${job.progress.toLocaleString('en')}${job.total ? ` of ${job.total.toLocaleString('en')}` : ""}`
+			: "Import waiting";
 	} else if (last && (!last.bene || (job && job.state != "succeeded"))) {
-		badge = ["Errore", "bg-red-lt"];
-		text = last.bene ? "L'importazione non è riuscita. Verrà rifatta." : last.testo;
+		badge = ["Error", "bg-red-lt"];
+		text = last.bene ? "The import failed. It will be repeated." : last.testo;
 	} else if (last) {
-		text = job ? "Aggiornata" : last.testo;
+		text = job ? "Up to date" : last.testo;
 		if (job && last.testo.match(/^\d/)) {
-			text = last.testo.replace(/^\d+/, n => Number(n).toLocaleString('it'));
+			text = last.testo.replace(/^\d+/, n => Number(n).toLocaleString('en'));
 		}
 	}
 
@@ -117,7 +117,7 @@ function integrationCard(source, status, jobs) {
 	const toggle = $('.integration-toggle', card);
 	toggle.dataset.name = source.nome;
 	toggle.dataset.enable = source.attiva ? "" : "1";
-	toggle.innerText = source.attiva ? "Spegni" : "Accendi";
+	toggle.innerText = source.attiva ? "Turn off" : "Turn on";
 	toggle.classList.toggle('d-none', !source.attiva && !!info.url);
 	return card;
 }
@@ -126,10 +126,10 @@ async function startIntegrationSync(name) {
 	try {
 		const result = await app.IntegrationsSync(name);
 		if (!result.started) {
-			notify({ type: "info", title: "Una sincronizzazione è già in corso" });
+			notify({ type: "info", title: "A sync is already in progress" });
 		}
 	} catch {
-		notify({ type: "danger", title: "La sincronizzazione non è partita" });
+		notify({ type: "danger", title: "The sync didn't start" });
 	}
 	await refreshIntegrations();
 }
@@ -142,7 +142,7 @@ on('click', '.integration-toggle', async event => {
 	try {
 		await app.IntegrationsConfig({ name, enabled: !!enable });
 	} catch {
-		notify({ type: "danger", title: "Modifica non salvata" });
+		notify({ type: "danger", title: "The change was not saved" });
 	}
 	await refreshIntegrations();
 });
@@ -154,7 +154,7 @@ on('click', '.integration-configure', event => {
 	$('#integration-url').value = url;
 	$('#integration-url').placeholder = integrationInfo[name].url;
 	$('#integration-key').value = "";
-	$('#integration-key').placeholder = hasKey ? "Già salvata" : "";
+	$('#integration-key').placeholder = hasKey ? "Already saved" : "";
 	$('#integration-option-row').classList.toggle('d-none', !integrationInfo[name].option);
 	$('#integration-option-label').innerText = integrationInfo[name].option || "";
 	$('#integration-option').checked = !!option;
@@ -174,7 +174,7 @@ on('submit', '#integration-form', async event => {
 			option: $('#integration-option').checked,
 		});
 	} catch {
-		result = { reason: "Il servizio di sincronizzazione non risponde" };
+		result = { reason: "The sync service is not responding" };
 	}
 	if (!result.saved) {
 		$('#integration-error').innerText = result.reason;

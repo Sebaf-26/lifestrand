@@ -406,6 +406,7 @@ function initMapSingleton() {
 	});
 
 	tlz.map.on('style.load', () => {
+		tlz.map.tl_styleReady = true;
 		updateMapLighting();
 
 		// add terrain source, but don't set it on the map unless enabled

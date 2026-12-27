@@ -202,10 +202,6 @@ on('change', '.date-sort', e => {
 
 
 
-on('mouseover', '.explore-pages a', e => {
-	$('#explore-page-preview').src = `/resources/images/${e.target.closest('a').dataset.preview}`;	
-});
-
 
 Object.defineProperty(HTMLMediaElement.prototype, 'playing', {
     get: function(){
@@ -583,7 +579,8 @@ function moveMapInto(mapContainerElem) {
 			};
 
 			// render new data
-			if (tlz.map.isStyleLoaded()) {
+			// (isStyleLoaded is also false while tiles are loading, when style.load won't come anymore)
+			if (tlz.map.tl_styleReady || tlz.map.isStyleLoaded()) {
 				renderMapData();
 			} else {
 				tlz.map.once('style.load', async () => {

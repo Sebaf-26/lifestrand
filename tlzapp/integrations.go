@@ -21,6 +21,8 @@ package tlzapp
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -112,6 +114,42 @@ func (s *server) handleIntegrationsConfig(w http.ResponseWriter, r *http.Request
 		Log:        "configuring integration",
 		Message:    "The integration could not be saved.",
 	}
+}
+
+// coverName is the name of the file with the cover of a movie, a show or an album.
+// The sync service gives it the same name (see nome_copertina in sync/sync.py).
+func coverName(q url.Values) string {
+	parts := []string{q.Get("type")}
+	switch q.Get("type") {
+	case "movie":
+		parts = append(parts, q.Get("title"), q.Get("year"))
+	case "episode":
+		parts = append(parts, q.Get("show"))
+	case "track":
+		parts = append(parts, q.Get("artist"), q.Get("album"))
+	default:
+		parts = append(parts, q.Get("title"))
+	}
+	sum := sha256.Sum256([]byte(strings.Join(parts, "\n")))
+	return hex.EncodeToString(sum[:])
+}
+
+// serveCover responds with the cover of something that was watched or listened to.
+func (s server) serveCover(w http.ResponseWriter, r *http.Request) error {
+	if syncServiceURL() == "" {
+		w.WriteHeader(http.StatusNotFound)
+		return nil
+	}
+	status, body, err := callSyncService(r.Context(), http.MethodGet, "/copertina/"+coverName(r.URL.Query()), nil)
+	contentType := http.DetectContentType(body)
+	if err != nil || status != http.StatusOK || !strings.HasPrefix(contentType, "image/") {
+		w.WriteHeader(http.StatusNotFound)
+		return nil
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Cache-Control", "private, max-age=604800")
+	_, err = w.Write(body)
+	return err
 }
 
 func callSyncService(ctx context.Context, method, endpoint string, reqBody []byte) (int, []byte, error) {

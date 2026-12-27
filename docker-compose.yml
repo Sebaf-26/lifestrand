@@ -1,6 +1,9 @@
 # Stack per Portainer. L'immagine si costruisce sul server: la prima volta ci vogliono diversi minuti.
 #
-# Variabile da impostare in Portainer: TIMELINIZE_INDIRIZZO, per esempio http://IP-DEL-SERVER:12002
+# Variabili da impostare in Portainer:
+#   TIMELINIZE_INDIRIZZO  per esempio http://IP-DEL-SERVER:12002
+#   TIMELINIZE_DATI       la cartella dei dati, per esempio /percorso/timelinize
+#   IMMICH_UPLOAD         la cartella upload di Immich; senza Immich, una cartella vuota
 #
 # Timelinize non ha una password: chi raggiunge la porta vede tutto.
 # Va tenuto nella rete di casa, non dietro un indirizzo pubblico.
@@ -26,14 +29,14 @@ services:
     ports:
       - "${TIMELINIZE_PORTA:-12002}:12002"
     volumes:
-      - ${TIMELINIZE_DATI:-/percorso/timelinize}/archivio:/repo
-      - ${TIMELINIZE_DATI:-/percorso/timelinize}/config:/app/.config/timelinize
-      - ${TIMELINIZE_DATI:-/percorso/timelinize}/cache:/app/.cache
-      - ${TIMELINIZE_DATI:-/percorso/timelinize}/local:/app/.local
+      - ${TIMELINIZE_DATI:?Scrivi in Portainer la cartella dei dati di Timelinize}/archivio:/repo
+      - ${TIMELINIZE_DATI:?Scrivi in Portainer la cartella dei dati di Timelinize}/config:/app/.config/timelinize
+      - ${TIMELINIZE_DATI:?Scrivi in Portainer la cartella dei dati di Timelinize}/cache:/app/.cache
+      - ${TIMELINIZE_DATI:?Scrivi in Portainer la cartella dei dati di Timelinize}/local:/app/.local
       # Da qui si importa. Tutto in sola lettura: gli originali non vengono mai toccati.
-      - ${TIMELINIZE_DATI:-/percorso/timelinize}/da-importare:/imports/da-importare:ro
-      - ${TIMELINIZE_DATI:-/percorso/timelinize}/sincronizzati:/imports/sincronizzati:ro
-      - ${IMMICH_UPLOAD:-/percorso/immich/upload}:/imports/immich:ro
+      - ${TIMELINIZE_DATI:?Scrivi in Portainer la cartella dei dati di Timelinize}/da-importare:/imports/da-importare:ro
+      - ${TIMELINIZE_DATI:?Scrivi in Portainer la cartella dei dati di Timelinize}/sincronizzati:/imports/sincronizzati:ro
+      - ${IMMICH_UPLOAD:?Scrivi in Portainer la cartella upload di Immich}:/imports/immich:ro
     healthcheck:
       test: ["CMD", "curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:12002/"]
       interval: 60s
@@ -67,5 +70,5 @@ services:
       TRAINTRAIL_API_KEY: ${TRAINTRAIL_API_KEY:-}
       SINCRONIZZA_IMMICH: ${SINCRONIZZA_IMMICH:-no}
     volumes:
-      - ${TIMELINIZE_DATI:-/percorso/timelinize}/sincronizzati:/sync
-      - ${TIMELINIZE_DATI:-/percorso/timelinize}/integrazioni:/config
+      - ${TIMELINIZE_DATI:?Scrivi in Portainer la cartella dei dati di Timelinize}/sincronizzati:/sync
+      - ${TIMELINIZE_DATI:?Scrivi in Portainer la cartella dei dati di Timelinize}/integrazioni:/config

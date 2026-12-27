@@ -1,18 +1,18 @@
-// The "Attività" panel in the top bar: what is being done right now, in plain words.
+// The "Activity" panel in the top bar: what is being done right now, in plain words.
 
 const activity = new Map(); // job ID -> what is known about the job, plus how fast it goes
 const activityRunning = ["queued", "started", "paused", "interrupted"];
 
 const activityKinds = {
-	import: "Importazione",
-	thumbnails: "Creo le anteprime",
-	embeddings: "Preparo la ricerca per significato",
-	handoff: "Preparo il pacchetto",
+	import: "Import",
+	thumbnails: "Creating previews",
+	embeddings: "Preparing search by meaning",
+	handoff: "Preparing the package",
 };
 
 const activitySources = {
 	geojson: "Dawarich", airtrail: "AirTrail", traintrail: "TrainTrail", immich: "Immich", whatsapp: "WhatsApp", tracearr: "Tracearr",
-	personal_folder: "una tua cartella",
+	personal_folder: "a folder of yours",
 };
 
 // renderJobInNav takes note of a new status of a job. What comes from the log
@@ -106,45 +106,45 @@ function activitySource(job) {
 function fillActivityRow(row, job) {
 	const source = activitySource(job);
 	const known = job.total > 0;
-	const number = n => (n || 0).toLocaleString('it', { useGrouping: 'always' });
-	const done = known ? `${number(job.progress)} di ${number(job.total)}` : job.progress ? `${number(job.progress)} elementi` : "";
+	const number = n => (n || 0).toLocaleString('en');
+	const done = known ? `${number(job.progress)} of ${number(job.total)}` : job.progress ? `${number(job.progress)} items` : "";
 
 	let title = activityKinds[job.type] || job.type;
 	if (source) {
-		title += source == "personal_folder" ? " di " : " da ";
+		title += source == "personal_folder" ? " of " : " from ";
 		title += activitySources[source] || tlz.openRepos?.[0]?.dataSources?.[source]?.title || source;
 	}
 
 	let text = "", bar = "";
 	switch (job.state) {
 	case "queued":
-		text = "In attesa";
+		text = "Waiting";
 		break;
 	case "started":
 		bar = "bg-primary";
 		if (known) {
 			text = [`${Math.floor((job.progress || 0) / job.total * 100)}%`, done, activityTimeLeft(job)].filter(Boolean).join(" · ");
 		} else {
-			text = done || (job.type == "import" ? "Conto quanti elementi ci sono…" : "Sto iniziando…");
+			text = done || (job.type == "import" ? "Counting the items…" : "Starting…");
 		}
 		break;
 	case "paused":
 		bar = "bg-secondary";
-		text = done ? `In pausa · ${done}` : "In pausa";
+		text = done ? `Paused · ${done}` : "Paused";
 		break;
 	case "interrupted":
 		bar = "bg-orange";
-		text = done ? `Si è fermata · ${done}` : "Si è fermata";
+		text = done ? `Stopped · ${done}` : "Stopped";
 		break;
 	case "failed":
 		bar = "bg-red";
-		text = job.message ? `Non riuscita: ${job.message}` : "Non riuscita";
+		text = job.message ? `Failed: ${job.message}` : "Failed";
 		break;
 	case "aborted":
-		text = "Annullata";
+		text = "Canceled";
 		break;
 	case "succeeded":
-		text = done && !known ? `Finita · ${done}` : known ? `Finita · ${number(job.total)} elementi` : "Finita";
+		text = done && !known ? `Done · ${done}` : known ? `Done · ${number(job.total)} items` : "Done";
 		break;
 	}
 
@@ -182,10 +182,10 @@ function activityTimeLeft(job) {
 	}
 	const minutes = Math.ceil((job.total - job.progress) / speed / 60);
 	if (minutes < 60) {
-		return minutes <= 1 ? "ancora un minuto" : `ancora ${minutes} minuti`;
+		return minutes <= 1 ? "one minute left" : `${minutes} minutes left`;
 	}
 	const hours = Math.round(minutes / 60);
-	return hours == 1 ? "ancora circa un'ora" : `ancora circa ${hours.toLocaleString('it')} ore`;
+	return hours == 1 ? "about an hour left" : `about ${hours.toLocaleString('en')} hours left`;
 }
 
 on('click', '[data-activity]', async event => {
@@ -212,7 +212,7 @@ on('click', '[data-activity]', async event => {
 			break;
 		}
 	} catch {
-		notify({ type: "danger", title: "Non è stato possibile farlo" });
+		notify({ type: "danger", title: "That didn't work" });
 	}
 	button.disabled = false;
 	await loadActivity(repoID, { job_ids: [id] });

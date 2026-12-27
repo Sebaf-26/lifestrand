@@ -8,6 +8,7 @@ finiscono mai nei log.
 """
 import base64
 import datetime as dt
+import hashlib
 import json
 import mimetypes
 import os
@@ -57,8 +58,8 @@ def richiesta(url, chiave=None, corpo=None, intestazioni=None, attesa=120, metod
             motivo = json.loads(motivo)["message"]
         except (ValueError, KeyError, TypeError):
             pass
-        motivo = "chiave non valida" if e.code in (401, 403) else str(motivo)[:200]
-        raise RuntimeError(f"HTTP {e.code} da {urllib.parse.urlsplit(url).netloc}: {motivo}") from None
+        motivo = "invalid key" if e.code in (401, 403) else str(motivo)[:200]
+        raise RuntimeError(f"HTTP {e.code} from {urllib.parse.urlsplit(url).netloc}: {motivo}") from None
 
 
 def scrivi(nome, contenuto):
@@ -80,9 +81,9 @@ class Timelinize:
     def apri(self):
         aperti, _ = richiesta(self.base + "open-repositories", intestazioni=self.testate)
         if not aperti:
-            raise RuntimeError("in Timelinize non c'è un archivio aperto: aprilo dalla pagina")
+            raise RuntimeError("no timeline is open in Timelinize")
         if len(aperti) > 1:
-            raise RuntimeError("in Timelinize ci sono più archivi aperti: lasciane aperto uno solo")
+            raise RuntimeError("more than one timeline is open in Timelinize")
         self.archivio = aperti[0]["instance_id"]
 
     def importa(self, fonte, file, opzioni=None):
@@ -141,7 +142,7 @@ def conferma(tl, stato):
     return True
 
 
-ANCORA = "l'importazione precedente non è finita: si riprova al prossimo giro"
+ANCORA = "The previous import is still running"
 
 
 def numero(v):
@@ -169,7 +170,7 @@ def dawarich(tl, stato, adesso):
     else:
         primo, _ = pagina(per_page=1, start_at="1990-01-01T00:00:00Z")
         if not primo:
-            return "nessun punto", None
+            return "No points", None
         inizio = dt.datetime.fromtimestamp(int(primo[0]["timestamp"]), UTC)
 
     mese, totale, file = inizio.replace(day=1, hour=0, minute=0, second=0, microsecond=0), 0, []
@@ -204,7 +205,7 @@ def dawarich(tl, stato, adesso):
     if file:
         lavoro = tl.importa("geojson", file)
         stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat()}
-    return f"{totale} punti controllati", lavoro
+    return f"{totale} points checked", lavoro
 
 
 CAMPI = ("id", "date", "departure", "arrival", "note", "flightNumber", "aircraftReg", "trainNumber")
@@ -227,9 +228,9 @@ def viaggi(app, percorso, elenco):
                     p[k] = {"name": v[k].get("name") or ""}
             puliti.append(p)
         if not puliti:
-            return "nessun viaggio", None
+            return "No trips", None
         lavoro = tl.importa(app, [scrivi(app + ".json", {elenco: puliti})])
-        return "1 viaggio controllato" if len(puliti) == 1 else f"{len(puliti)} viaggi controllati", lavoro
+        return "1 trip checked" if len(puliti) == 1 else f"{len(puliti)} trips checked", lavoro
     return giro
 
 
@@ -242,6 +243,54 @@ def proprietario(utenti):
     """L'id del proprietario del server multimediale: le visioni degli altri non si importano."""
     trovati = {u["id"] for u in utenti if u.get("role") == "owner"}
     return trovati.pop() if len(trovati) == 1 else None
+
+
+COPERTINE = os.path.join(USCITA, "copertine")
+IMMAGINI = {"image/jpeg", "image/png", "image/webp"}
+
+
+def nome_copertina(v):
+    """Una copertina per film, serie o album. È lo stesso nome che calcola Timelinize (tlzapp/integrations.go)."""
+    parti = {"movie": (v.get("mediaTitle"), v.get("year")), "episode": (v.get("showTitle"),),
+             "track": (v.get("artistName"), v.get("albumName"))}.get(v["mediaType"], (v.get("mediaTitle"),))
+    testo = "\n".join([v["mediaType"], *(str(p or "") for p in parti)])
+    return hashlib.sha256(testo.encode()).hexdigest()
+
+
+def scarica_copertina(base, percorso, quadrata):
+    parti = urllib.parse.urlsplit(percorso)
+    q = {k: v for k, v in urllib.parse.parse_qsl(parti.query) if k != "v"}
+    q.update({"width": "400", "height": "400" if quadrata else "600"})
+    # sempre dallo stesso server, qualunque indirizzo ci sia nella risposta
+    with urllib.request.urlopen(base + parti.path + "?" + urllib.parse.urlencode(q), timeout=30) as r:
+        # se l'immagine non c'è più, Tracearr risponde con un disegno SVG
+        return r.read(5_000_000) if r.headers.get_content_type() in IMMAGINI else None
+
+
+def scarica_copertine(base, copertine):
+    """Prende le copertine che mancano. Dice se è andata bene: altrimenti si riprova al prossimo giro."""
+    os.makedirs(COPERTINE, exist_ok=True)
+    di_fila = 0
+    for nome, (quadrata, percorsi) in copertine.items():
+        destinazione = os.path.join(COPERTINE, nome)
+        if os.path.exists(destinazione):
+            continue
+        for percorso in percorsi[:3]:  # le più recenti: quelle vecchie possono non esserci più
+            try:
+                dati = scarica_copertina(base, percorso, quadrata)
+                di_fila = 0
+            except OSError as e:
+                log("tracearr: una copertina non è arrivata:", e)
+                di_fila += 1
+                if di_fila == 5:
+                    return False
+                continue
+            if dati:
+                with open(destinazione + ".tmp", "wb") as f:
+                    f.write(dati)
+                os.replace(destinazione + ".tmp", destinazione)
+                break
+    return True
 
 
 def tracearr(tl, stato, adesso):
@@ -264,25 +313,33 @@ def tracearr(tl, stato, adesso):
 
     io = proprietario(elenco("users"))
     if not io:
-        raise RuntimeError("in Tracearr non c'è un proprietario unico")
+        raise RuntimeError("Tracearr doesn't have a single owner")
     da = {}
     if stato.get("fino_a"):
         da["startDate"] = (dt.datetime.fromisoformat(stato["fino_a"]) - SOVRAPPOSIZIONE).date().isoformat()
-    viste = {}
+    # le copertine servono anche per quello importato quando non c'erano ancora
+    periodo = da if stato.get("copertine") else {}
+    viste, copertine = {}, {}
     for tipo in ("movie", "episode", "live") + (("track",) if musica else ()):
         minimo = 60_000 if tipo == "track" else 300_000  # quello aperto per sbaglio non conta
-        for v in elenco("history", mediaType=tipo, **da):
+        for v in elenco("history", mediaType=tipo, **periodo):
             if v["user"]["id"] != io or v.get("profile") or v["state"] != "stopped":
                 continue
             if v.get("watched") or (v.get("durationMs") or 0) >= minimo:
-                viste[v["id"]] = {k: v[k] for k in VISIONE if v.get(k) is not None}
+                if v["startedAt"] >= da.get("startDate", ""):
+                    viste[v["id"]] = {k: v[k] for k in VISIONE if v.get(k) is not None}
+                if v.get("posterUrl"):
+                    _, percorsi = copertine.setdefault(nome_copertina(v), (tipo == "track", []))
+                    if v["posterUrl"] not in percorsi:
+                        percorsi.append(v["posterUrl"])
+    stato["copertine"] = scarica_copertine(c["url"], copertine)
     stato["musica"] = musica
     if not viste:
         stato["fino_a"] = adesso.isoformat()
-        return "niente di nuovo", None
+        return "Nothing new", None
     lavoro = tl.importa("tracearr", [scrivi("tracearr.json", {"plays": list(viste.values())})])
     stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat()}
-    return "1 visione controllata" if len(viste) == 1 else f"{len(viste)} visioni controllate", lavoro
+    return "1 play checked" if len(viste) == 1 else f"{len(viste)} plays checked", lavoro
 
 
 def immich(tl, stato, adesso):
@@ -294,7 +351,7 @@ def immich(tl, stato, adesso):
         opzioni["uploaded_since"] = da.isoformat()
     lavoro = tl.importa("immich", [ENV("CARTELLA_IMMICH", "/imports/immich")], opzioni)
     stato["attesa"] = {"lavoro": lavoro, "fino_a": adesso.isoformat()}
-    return "importazione avviata, senza copiare le foto", lavoro
+    return "Import started, photos are not copied", lavoro
 
 
 # poche letture e distanziate, per non insospettire WhatsApp
@@ -335,12 +392,12 @@ def whatsapp(tl, stato, adesso):
         return ANCORA, stato["attesa"]["lavoro"]
     ultima = leggi(os.path.join(USCITA, LETTURA)).get("quando")
     if ultima and adesso < (libero := dt.datetime.fromisoformat(ultima) + RIPOSO):
-        return f"già letto da poco: si può rileggere dalle {libero.astimezone():%H:%M}", None
+        return f"Already read recently: available again at {libero.astimezone():%H:%M}", None
     c = configurazione()["whatsapp"]
     api = openwa(c)
     sessione = next((s for s in api("sessions") if s["status"] == "ready"), None)
     if not sessione:
-        raise RuntimeError("WhatsApp non è collegato: avvia la sessione in OpenWA")
+        raise RuntimeError("WhatsApp is not connected: start the session in OpenWA")
     # si segna prima di cominciare: vale anche se la lettura non arriva in fondo
     scrivi(LETTURA, {"quando": adesso.isoformat()})
     base = f"sessions/{sessione['id']}/"
@@ -384,12 +441,12 @@ def whatsapp(tl, stato, adesso):
             uscite.append(esito)
             totale += len(esito["messages"])
     if chat and not fatte:
-        raise RuntimeError("OpenWA non ha dato nessuna chat")
-    testo = f"{totale} messaggi letti"
+        raise RuntimeError("OpenWA didn't return any chat")
+    testo = f"{totale} messages read"
     if len(chat) > len(scelte):
-        testo += f", altre {len(chat) - len(scelte)} chat ai prossimi giri"
+        testo += f", {len(chat) - len(scelte)} more chats next time"
     if saltate:
-        testo += f", {saltate} chat da riprovare"
+        testo += f", {saltate} chats to retry"
     if not uscite:
         lette.update(fatte)
         stato["chat"] = lette
@@ -517,14 +574,14 @@ def configura(nome, dati):
     except ValueError:
         valido = False
     if not valido or parti.query or parti.fragment:
-        raise ValueError("L'indirizzo non è valido")
+        raise ValueError("The address is not valid")
     if not chiave:
         # la chiave salvata non va mai mandata a un indirizzo diverso da quello per cui è stata scritta
         if not vecchia.get("chiave") or url != vecchia.get("url"):
-            raise ValueError("Scrivi la chiave API")
+            raise ValueError("Enter the API key")
         chiave = vecchia["chiave"]
     if not chiave.isascii() or not chiave.isprintable():
-        raise ValueError("La chiave API contiene caratteri non validi")
+        raise ValueError("The API key contains invalid characters")
     percorso, giusta = PROVE[nome]
     try:
         if nome == "whatsapp":
@@ -532,19 +589,19 @@ def configura(nome, dati):
         else:
             risposta, _ = richiesta(url + percorso, chiave, attesa=15)
     except RuntimeError as e:
-        raise ValueError("La chiave API non è valida" if "chiave non valida" in str(e) else str(e)) from None
+        raise ValueError("The API key is not valid" if "invalid key" in str(e) else str(e)) from None
     except ValueError:
         risposta = None
     except OSError:
-        raise ValueError("L'indirizzo non risponde") from None
+        raise ValueError("The address is not responding") from None
     if not giusta(risposta):
-        raise ValueError("A questo indirizzo risponde un'altra app")
+        raise ValueError("A different app is responding at this address")
     c[nome] = {"url": url, "chiave": chiave, "accesa": True}
     if nome == "whatsapp":
         if risposta.get("role") != "viewer":
-            raise ValueError("Serve una chiave con ruolo viewer, che può solo leggere")
+            raise ValueError("A key with the viewer role is needed, which can only read")
     if nome == "tracearr" and not proprietario(risposta["data"]):
-        raise ValueError("In Tracearr non c'è un proprietario unico")
+        raise ValueError("Tracearr doesn't have a single owner")
     if nome in SCELTA:
         c[nome][SCELTA[nome]] = bool(dati.get("scelta"))
     salva_configurazione(c)
@@ -581,7 +638,7 @@ def giro(solo=None):
         tl.apri()
     except Exception as e:
         for nome in scelte:
-            annota(nome, False, f"Timelinize non è pronto: {e}")
+            annota(nome, False, f"Timelinize is not ready: {e}")
         return False
     # lo stato vale per un archivio: con uno nuovo si riparte dall'inizio
     stato = leggi(STATO)
@@ -600,7 +657,7 @@ def giro(solo=None):
         except Exception:
             tutto_bene = False
             traceback.print_exc()
-            annota(nome, False, "errore imprevisto, i dettagli sono nel log")
+            annota(nome, False, "Unexpected error, see the log")
     return tutto_bene
 
 
@@ -631,7 +688,20 @@ class Pagina(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(dati)
 
+    def copertina(self, nome):
+        try:
+            with open(os.path.join(COPERTINE, nome), "rb") as f:
+                dati = f.read()
+        except FileNotFoundError:
+            return self.rispondi(404, {})
+        self.send_response(200)
+        self.send_header("Content-Length", str(len(dati)))
+        self.end_headers()
+        self.wfile.write(dati)
+
     def do_GET(self):
+        if re.fullmatch("/copertina/[0-9a-f]{64}", self.path):
+            return self.copertina(self.path.removeprefix("/copertina/"))
         if self.path != "/stato":
             return self.rispondi(404, {})
         risultati, c = leggi(RISULTATI), configurazione()

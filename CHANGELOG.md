@@ -5,6 +5,8 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 ## 2026-12-27
 
 ### Aggiunto
+- Pagina iniziale «Today»: la giornata da sinistra a destra e, sotto, lo stesso giorno negli anni passati.
+- Locandine di film e serie e copertine degli album, prese da Tracearr anche per quello già importato.
 - Immich senza copiare le foto: nell'archivio restano solo collegamenti agli originali.
 - Importazione dei voli di AirTrail e dei viaggi in treno di TrainTrail, con partenza e arrivo sulla mappa.
 - Sincronizzazione notturna da Dawarich, AirTrail, TrainTrail e Immich (servizio `sync` nel compose).
@@ -14,9 +16,13 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Indirizzi e chiavi API si scrivono nella pagina Integrazioni e vengono provati prima di salvarli. Le variabili dello stack servono solo al primo avvio.
 
 ### Modificato
+- La linea del tempo è orizzontale, un giorno alla volta: foto grandi, una sola mappa con il percorso, viaggi, film e messaggi. La musica è raccolta per ascolto e premendo un riquadro si vede tutto quello che contiene.
+- Menu più corto (Today, Timeline, Map, Photos, People, Conversations, More). La vecchia pagina iniziale è in More → Statistics.
+- Le pagine Integrazioni e Attività e i messaggi della sincronizzazione sono in inglese, come il resto dell'app.
+- Nel compose le cartelle dei dati e di Immich vanno indicate con `TIMELINIZE_DATI` e `IMMICH_UPLOAD`: non c'è più un percorso predefinito.
 - WhatsApp si legge al massimo una volta ogni 12 ore, anche premendo più volte «Sincronizza ora»: poche chat per giro, con pause più lunghe, e ci si ferma subito se qualcosa non va.
 - I grafici mostrano i nomi delle app (Dawarich, AirTrail, Immich…) invece dei nomi interni come «geojson».
-- Il riquadro dei lavori ora si chiama Attività: dice in italiano cosa sta succedendo, da quale app, a che punto è e quanto manca, e permette di riprendere un'importazione che si è fermata.
+- Il riquadro dei lavori ora si chiama Attività: dice in parole semplici cosa sta succedendo, da quale app, a che punto è e quanto manca, e permette di riprendere un'importazione che si è fermata.
 - Il pulsante Import apre la pagina Integrazioni, con sotto gli altri modi di aggiungere dati, al posto del menu con le voci non ancora pronte.
 
 ### Corretto

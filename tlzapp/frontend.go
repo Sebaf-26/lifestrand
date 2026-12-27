@@ -56,6 +56,10 @@ func (s server) serveFrontend(w http.ResponseWriter, r *http.Request) error {
 		return s.dataSourceImage(w, r)
 	}
 
+	if r.URL.Path == "/cover" {
+		return s.serveCover(w, r)
+	}
+
 	// otherwise, serve static site
 
 	buf := bufPool.Get().(*bytes.Buffer)

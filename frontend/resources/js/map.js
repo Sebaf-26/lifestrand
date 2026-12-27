@@ -840,6 +840,7 @@ on('keyup, paste', '#proximity', e => {
 
 
 on('change', 'input[name=map-style]', e => {
+	tlz.map.tl_styleReady = false;
 	tlz.map.setStyle('mapbox://styles/mapbox/' + e.target.value);
 });
 

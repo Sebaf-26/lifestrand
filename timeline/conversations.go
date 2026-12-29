@@ -23,6 +23,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -141,8 +142,12 @@ func (tl *Timeline) loadRecentConversations(ctx context.Context, tx *sql.Tx, par
 		if convoQualifies {
 			hash := currentConvo.entities.hash()
 			if conv, exists := convosMap[hash]; exists {
-				for i := 0; i < len(currentConvo.RecentMessages) && len(conv.RecentMessages) < previewSize; i++ {
-					conv.RecentMessages = append(conv.RecentMessages, currentConvo.RecentMessages[i])
+				for _, msg := range currentConvo.RecentMessages {
+					// a message can be read twice, when the previous query ended in the middle of it
+					known := slices.ContainsFunc(conv.RecentMessages, func(ir ItemRow) bool { return ir.ID == msg.ID })
+					if !known && len(conv.RecentMessages) < previewSize {
+						conv.RecentMessages = append(conv.RecentMessages, msg)
+					}
 				}
 			} else {
 				convosMap[hash] = currentConvo
@@ -158,6 +163,7 @@ func (tl *Timeline) loadRecentConversations(ctx context.Context, tx *sql.Tx, par
 
 	for len(convosMap) < params.Limit && queries < maxQueries {
 		queries++
+		previousUntil := untilUnixMs
 
 		var whereClause strings.Builder
 		whereClause.WriteString(`WHERE relationships.to_attribute_id IS NOT NULL`)
@@ -259,7 +265,7 @@ func (tl *Timeline) loadRecentConversations(ctx context.Context, tx *sql.Tx, par
 			LEFT JOIN attributes AS from_attr ON from_attr.id = from_ea.attribute_id
 			LEFT JOIN attributes AS to_attr ON to_attr.id = to_ea.attribute_id
 			` + whereClause.String() + `
-			ORDER BY items.timestamp DESC
+			ORDER BY items.timestamp DESC, items.id DESC
 			LIMIT ?`
 
 		rows, err := tx.QueryContext(ctx, q, args...)
@@ -337,7 +343,7 @@ func (tl *Timeline) loadRecentConversations(ctx context.Context, tx *sql.Tx, par
 				fromEntity.Attributes = append(fromEntity.Attributes, fromAttr.attribute())
 				currentConvo.Entities = append(currentConvo.Entities, fromEntity)
 			}
-			if !toEntFound {
+			if !toEntFound && toEntity.ID != fromEntity.ID { // the sender can be among the recipients too
 				if toEntity.name != nil {
 					toEntity.Name = *toEntity.name
 				}
@@ -355,6 +361,14 @@ func (tl *Timeline) loadRecentConversations(ctx context.Context, tx *sql.Tx, par
 
 		if count < rowLimit {
 			break // no more rows
+		}
+
+		// the limit may have cut the last message in the middle, and without some of its people it would look
+		// like another conversation: read it again from its beginning (unless it alone is more than a query)
+		if resume := untilUnixMs + 1; untilUnixMs > 0 && (previousUntil == 0 || resume < previousUntil) {
+			currentConvo = new(Conversation)
+			lastItemID = 0
+			untilUnixMs = resume
 		}
 	}
 
@@ -465,6 +479,11 @@ func (tl *Timeline) prepareConversationQuery(params ItemSearchParams) (string, [
 		}
 		tl.cachesMu.RUnlock()
 	}
+
+	// the participants are counted, so each one must be there only once
+	params.EntityID = slices.Clone(params.EntityID)
+	slices.Sort(params.EntityID)
+	params.EntityID = slices.Compact(params.EntityID)
 
 	entityIDsArray, entityIDs := sqlArray(params.EntityID)
 

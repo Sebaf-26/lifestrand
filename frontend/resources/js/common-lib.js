@@ -1082,6 +1082,9 @@ function entityPicture(entity) {
 // we show the thumbnail (it's more common), and you turn on showing the more
 // expensive preview image
 // TODO: rename this to something else -- also used for thumbnail videos...
+// WhatsApp sends photos only as JPEG, and stickers only as WebP.
+const isSticker = item => item?.data_source_name == "whatsapp" && item.data_type == "image/webp";
+
 function itemImgSrc(item, thumbnail = false) {
 	if (!item.data_file) {
 		return "";
@@ -2034,6 +2037,14 @@ function renderMessageItem(item, options) {
 		} else {
 			$('.message-content', elem).innerText = item.data_text;
 		}
+	} else if (isSticker(item) && item.data_file) {
+		// the original, because it can be animated
+		const sticker = new Image;
+		sticker.className = 'content';
+		sticker.alt = "Sticker";
+		sticker.src = `/repo/${item.repo_id}/${item.data_file}`;
+		elem.classList.add('chat-sticker');
+		$('.message-content', elem).append(sticker);
 	} else {
 		let mediaElem = itemContentElement(item, { thumbnail: true, noLazyLoading: options?.noLazyLoading });
 		mediaElem.classList.add("rounded");

@@ -1210,6 +1210,21 @@ This way, we only add space below a heading if a description is present.
 	text-align: right;
 }
 
+/* a sticker has no bubble */
+.chat-whatsapp.chat-sticker .chat-bubble,
+[data-bs-theme="dark"] .chat-whatsapp.chat-sticker .chat-bubble {
+	padding: 0;
+	background: none;
+	box-shadow: none;
+}
+
+.chat-sticker .message-content img {
+	display: block;
+	width: 140px;
+	height: 140px;
+	object-fit: contain;
+}
+
 [data-bs-theme="dark"] .chat:has(.chat-whatsapp) {
 	background: #0b141a;
 }

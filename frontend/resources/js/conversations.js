@@ -220,7 +220,7 @@ async function renderConversations() {
 
 		// TODO: what if message is media (or has it attached)
 		// TODO: richer preview, all around...
-		const preview = maxlenStr(convo.messages[0].data_text, 200);
+		const preview = maxlenStr(convo.messages[0].data_text || dayChatLine(convo.messages[0]), 200);
 		$('.convo-preview', elem).innerText = preview;
 		$('.convo-datetime', elem).innerText = DateTime.fromISO(convo.messages[0].timestamp, { setZone: true }).toLocaleString(DateTime.DATETIME_MED);
 

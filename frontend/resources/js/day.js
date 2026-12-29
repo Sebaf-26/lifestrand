@@ -85,8 +85,9 @@ async function dayNear(date, direction) {
 	return null;
 }
 
-// loadDay returns the moments of the day; what is known of the movements is added to them.
-async function loadDay(date, moves = [], limit = 5000) {
+// loadDay returns the moments of the day; what is known of the movements is added to them
+// by movesOutside, which leaves out what was done in the things it's given.
+async function loadDay(date, movesOutside = () => [], limit = 5000) {
 	const next = date.plus({ days: 1 });
 	const { items } = await daySearch({
 		classification: dayClasses, limit, related: 1, sort: "ASC",
@@ -96,10 +97,11 @@ async function loadDay(date, moves = [], limit = 5000) {
 		relations: [{ not: true, relation_label: "motion" }],
 	});
 	const things = (items || []).filter(item => item.timestamp && item.metadata?.Kind != 'thread' && !['homelab', 'github'].includes(item.metadata?.Type)).map(dayThing);
-	// a workout or a train says it better
-	const said = things.filter(t => t.kind == "trip" || t.kind == "workout");
+	// a workout or a train says it better: of a workout only its own part is left out, while the times of a train aren't exact
+	const trips = things.filter(t => t.kind == "trip");
+	const moves = movesOutside(things.filter(t => t.kind == "workout"));
 	things.splice(0, things.length, ...dayAIChats(things, date));
-	things.push(...moves.filter(m => !said.some(t => t.start < m.end && t.end > m.start)));
+	things.push(...moves.filter(m => !trips.some(t => t.start < m.end && t.end > m.start)));
 	things.sort((a, b) => a.start - b.start);
 	// what began before midnight belongs to the day before, even if it ended today
 	const iso = date.toISODate();
@@ -212,7 +214,7 @@ function dayChatPicture(chat) {
 function dayChatLine(item) {
 	const attached = (item.related || []).find(r => r.label == "attachment")?.to_item;
 	const type = item.data_type?.startsWith("text/") ? "" : (item.data_type || attached?.data_type || "").split("/")[0];
-	return item.data_text?.split("\n")[0] || { image: "Photo", video: "Video", audio: "Voice message" }[type] || (item.latitude ? "Location" : "File");
+	return item.data_text?.split("\n")[0] || (isSticker(item) && "Sticker") || { image: "Photo", video: "Video", audio: "Voice message" }[type] || (item.latitude ? "Location" : "File");
 }
 
 // dayPeople returns who else is in the conversation, besides the owner.
@@ -527,16 +529,23 @@ function dayDistance([lon1, lat1], [lon2, lat2]) {
 }
 
 // dayMoves finds the movements in the steps of a path. How someone moved isn't known, but
-// at a certain speed it can only be a walk.
-function dayMoves(steps) {
+// at a certain speed it can only be a walk. What was done during the workouts is left out.
+function dayMoves(steps, workouts) {
 	const pause = 8 * 60, walking = 8; // seconds, km/h
 	const groups = [];
+	const during = workouts.map(({ start, end }) => [start.toSeconds(), end.toSeconds()]);
+	let cut = false;
 	for (const step of steps) {
+		if (during.some(([start, end]) => start < step.to && end > step.from)) {
+			cut = true;
+			continue;
+		}
 		const group = groups[groups.length - 1];
-		if (group && step.from - group[group.length - 1].to < pause) {
+		if (!cut && group && step.from - group[group.length - 1].to < pause) {
 			group.push(step);
 		} else {
 			groups.push([step]);
+			cut = false;
 		}
 	}
 	return groups.map(group => {
@@ -576,8 +585,8 @@ async function loadDayPath(date) {
 		}
 		last = point;
 	}
-	const moves = dayMoves(steps);
-	if (km < 1) return { km: 0, moves, points };
+	const movesOutside = workouts => dayMoves(steps, workouts);
+	if (km < 1) return { km: 0, movesOutside, points };
 	const every = Math.ceil(path.length / dayMaxPoints);
 	const line = path.filter((_, i) => i % every == 0 || i == path.length - 1).map(([lon, lat]) => [lon, lat]);
 
@@ -613,7 +622,7 @@ async function loadDayPath(date) {
 		line.forEach(point => bounds.extend(point));
 		tlz.map.fitBounds(bounds, { padding: 50, maxZoom: 15, duration: 0 });
 	});
-	return { km, moves, points, element };
+	return { km, movesOutside, points, element };
 }
 
 // showDayMoment marks on the map where something was (or nothing).
@@ -647,7 +656,7 @@ async function showDay(date) {
 	$('#day-track').classList.add('day-loading');
 
 	const path = await loadDayPath(date).catch(err => console.error("Loading the path of the day:", err));
-	const moments = request == dayRequest ? await loadDay(date, path?.moves) : [];
+	const moments = request == dayRequest ? await loadDay(date, path?.movesOutside) : [];
 	if (request != dayRequest) return; // another day was asked for in the meantime
 	dayPoints = path?.points || [];
 	$('#day-map').replaceChildren(...(path?.element ? [path.element] : []));
@@ -691,7 +700,7 @@ async function showPastYears(date) {
 	for (let year = date.year - 1; year >= oldest; year--) {
 		const day = date.set({ year });
 		if (day.day != date.day) continue; // 29 February
-		const cards = dayCards((await loadDay(day, [], 1000)).flatMap(moment => moment.things));
+		const cards = dayCards((await loadDay(day, undefined, 1000)).flatMap(moment => moment.things));
 		if (request != dayRequest) return;
 		if (!cards.length) continue;
 		cards.sort((a, b) => best.indexOf(a.kind) - best.indexOf(b.kind) || b.items.length - a.items.length);

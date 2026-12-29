@@ -87,6 +87,8 @@ type ItemSearchParams struct {
 
 	NoLocation bool `json:"no_location,omitempty"` // if true, require location columns to be NULL regardless of max/min lat/lon
 
+	NoStickers bool `json:"no_stickers,omitempty"` // if true, leave out the stickers of chats, which are images but not photos
+
 	// proximity searches (location and time are mutually exclusive)
 	Timestamp *time.Time `json:"timestamp,omitempty"`
 	Latitude  *float64   `json:"latitude,omitempty"`
@@ -672,6 +674,12 @@ func (tl *Timeline) prepareSearchQuery(ctx context.Context, params ItemSearchPar
 				or("items.timespan IS NULL OR items.timespan "+lt+" ?", params.EndTimestamp.UTC().UnixMilli())
 			})
 		}
+	}
+	if params.NoStickers {
+		and(func() {
+			// WhatsApp sends photos only as JPEG, and stickers only as WebP
+			or("NOT (items.data_type IS ? AND data_source_name IS 'whatsapp')", ImageWebP)
+		})
 	}
 	if params.NoLocation {
 		and(func() {

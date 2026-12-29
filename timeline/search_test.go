@@ -266,3 +266,35 @@ func TestSearchQueryPlanUsesIndexes(t *testing.T) {
 		}
 	}
 }
+
+func TestSearchWithoutStickers(t *testing.T) {
+	tl := newSearchTestTimeline(t)
+	ctx := context.Background()
+	for _, q := range []string{
+		`INSERT OR IGNORE INTO data_sources (name, title) VALUES ('whatsapp', 'WhatsApp')`,
+		`INSERT INTO items (id, data_source_id, timestamp, data_type) VALUES
+			(20, (SELECT id FROM data_sources WHERE name='whatsapp'), 7000, 'image/webp'),
+			(21, (SELECT id FROM data_sources WHERE name='whatsapp'), 7001, 'image/jpeg'),
+			(22, 9001, 7002, 'image/webp')`,
+	} {
+		if _, err := tl.db.WritePool.ExecContext(ctx, q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, tc := range []struct {
+		noStickers bool
+		expect     []uint64
+	}{{false, []uint64{20, 21, 22}}, {true, []uint64{21, 22}}} {
+		results, err := tl.Search(ctx, ItemSearchParams{DataType: []string{"image/*"}, NoStickers: tc.noStickers, Sort: SortAsc})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var ids []uint64
+		for _, result := range results.Items {
+			ids = append(ids, result.ID)
+		}
+		if !slices.Equal(ids, tc.expect) {
+			t.Errorf("without stickers %t: expected %v, got %v", tc.noStickers, tc.expect, ids)
+		}
+	}
+}

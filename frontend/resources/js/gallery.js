@@ -145,6 +145,7 @@ function galleryFilterParams(peekPrevOrNext, peekFromItem) {
 			}
 		],
 		flat: $('#include-attachments').checked,
+		no_stickers: true,
 		offset: galleryLimit * (currentPageNum()-1),
 		limit: galleryLimit+1, // add one to know if there's a next page
 		sort: $('.date-sort').value,

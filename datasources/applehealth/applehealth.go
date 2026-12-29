@@ -69,6 +69,9 @@ type workout struct {
 	Kilometers float64   `json:"km"`
 	Calories   int       `json:"kcal"`
 	Source     string    `json:"source"`
+
+	// everything else that is known, by the name it is shown with
+	Details map[string]string `json:"details"`
 }
 
 // Recognize returns whether the input is supported.
@@ -132,6 +135,11 @@ func (w workout) item(owner timeline.Entity) *timeline.Item {
 		"Kilometers": w.Kilometers,
 		"Calories":   w.Calories,
 		"Source":     w.Source,
+	}
+	for name, value := range w.Details {
+		if _, ok := meta[name]; !ok {
+			meta[name] = value
+		}
 	}
 	meta.Clean()
 	return &timeline.Item{

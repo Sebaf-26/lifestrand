@@ -508,13 +508,13 @@ function openDayCard(el, card) {
 			detail.append(a);
 		}
 	} else {
-		detail.className = 'day-detail';
+		detail.className = `day-detail day-detail-${card.kind}`;
 		for (const item of card.items) {
-			const shown = itemMiniDisplay([item], { noMap: true }).element || itemContentElement(item, { maxLength: 1024 });
+			const shown = isWorkout(item) ? workoutElement(item) : itemMiniDisplay([item], { noMap: true }).element || itemContentElement(item, { maxLength: 1024 });
 			const a = link(item);
 			a.innerText = "Open";
 			a.className = 'btn btn-sm mt-3';
-			detail.append(shown, a);
+			detail.append(...(isWorkout(item) ? [shown] : [shown, a]));
 		}
 	}
 	activateTooltips();
@@ -557,8 +557,7 @@ function dayMoves(steps, workouts) {
 	}).filter(move => move.km >= .5 && move.far >= .3); // less than this may be the phone that is wrong
 }
 
-// loadDayPath returns the map with the path of the day, its length and the movements it's
-// made of, or nothing if there are no positions.
+// loadDayPath returns the path of the day, its length and the movements it's made of.
 async function loadDayPath(date) {
 	const { geojson } = await daySearch({
 		classification: ["location"], flat: true, strict_start_timestamp: true,
@@ -566,10 +565,9 @@ async function loadDayPath(date) {
 		geojson: true, geojson_times: true, sort: "ASC", limit: -1,
 	});
 	const points = geojson ? JSON.parse(geojson).geometry.coordinates : [];
-	if (points.length < 2) return null;
-
 	// a phone that stays still seems to move a little: only steps of some length count
 	const step = 0.1, still = 5 * 60, unknown = 10 * 60; // km, seconds
+	if (points.length < 2) return { km: 0, movesOutside: () => [], points, path: [] };
 	let km = 0, last = points[0];
 	const path = [points[0]], steps = [];
 	for (const point of points) {
@@ -586,9 +584,21 @@ async function loadDayPath(date) {
 		last = point;
 	}
 	const movesOutside = workouts => dayMoves(steps, workouts);
-	if (km < 1) return { km: 0, movesOutside, points };
+	return km < 1 ? { km: 0, movesOutside, points, path: [] } : { km, movesOutside, points, path };
+}
+
+// dayMap returns the map with the path of the day, or nothing if there isn't one. The route
+// of a workout is more precise than what the phone knows of that time, and takes its place.
+function dayMap(path, workouts) {
 	const every = Math.ceil(path.length / dayMaxPoints);
-	const line = path.filter((_, i) => i % every == 0 || i == path.length - 1).map(([lon, lat]) => [lon, lat]);
+	let line = path.filter((_, i) => i % every == 0 || i == path.length - 1);
+	for (const { item, start, end } of workouts) {
+		const route = workoutRoute(item), from = start.toSeconds(), to = end.toSeconds();
+		if (route.length < 2) continue;
+		line = [...line.filter(p => p[2] < from), ...route.map(([lon, lat]) => [lon, lat, from]), ...line.filter(p => p[2] > to)];
+	}
+	line = line.map(([lon, lat]) => [lon, lat]);
+	if (line.length < 2) return null;
 
 	const element = cloneTemplate('#map-container');
 	element.classList.remove('ratio');
@@ -622,15 +632,18 @@ async function loadDayPath(date) {
 		line.forEach(point => bounds.extend(point));
 		tlz.map.fitBounds(bounds, { padding: 50, maxZoom: 15, duration: 0 });
 	});
-	return { km, movesOutside, points, element };
+	return element;
 }
 
 // showDayMoment marks on the map where something was (or nothing).
 function showDayMoment(moment) {
 	const source = tlz.map?.getSource('day-moment');
-	if (!source || !dayPoints.length || !$('#day-map')) return;
+	if (!source || !$('#day-map')) return;
 	const features = [];
-	if (moment) {
+	const route = moment?.kind == "workout" ? workoutRoute(moment.items[0]) : [];
+	if (route.length > 1) {
+		features.push({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: route } });
+	} else if (moment && dayPoints.length) {
 		const from = moment.start.toSeconds(), to = moment.end.toSeconds();
 		const during = dayPoints.filter(p => p[2] >= from && p[2] <= to).map(([lon, lat]) => [lon, lat]);
 		const closest = dayPoints.reduce((a, b) => Math.abs(b[2] - from) < Math.abs(a[2] - from) ? b : a);
@@ -659,14 +672,15 @@ async function showDay(date) {
 	const moments = request == dayRequest ? await loadDay(date, path?.movesOutside) : [];
 	if (request != dayRequest) return; // another day was asked for in the meantime
 	dayPoints = path?.points || [];
-	$('#day-map').replaceChildren(...(path?.element ? [path.element] : []));
-	$('#day-map').classList.toggle('d-none', !path?.element);
+	const map = dayMap(path?.path || [], moments.flatMap(moment => moment.things).filter(thing => thing.kind == "workout"));
+	$('#day-map').replaceChildren(...(map ? [map] : []));
+	$('#day-map').classList.toggle('d-none', !map);
 	$('#day-km').innerText = path?.km ? `${Math.round(path.km).toLocaleString('en')} km` : "";
 	$('#day-track').replaceChildren(...moments.flatMap(moment => dayCards(moment.things)).map(dayCardElement));
 	$('#day-track').scrollLeft = 0;
 	$('#day-track').classList.remove('day-loading');
 	$('#day-track').classList.toggle('d-none', !moments.length);
-	$('#day-empty').classList.toggle('d-none', moments.length > 0 || !!path?.element);
+	$('#day-empty').classList.toggle('d-none', moments.length > 0 || !!map);
 }
 
 async function goToDay(date) {

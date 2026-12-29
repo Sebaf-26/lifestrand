@@ -282,6 +282,12 @@ async function itemPageMain() {
 		}
 	}
 
+	if (isWorkout(item)) {
+		$('#item-content').replaceChildren(workoutElement(item));
+		$('#item-metadata').closest('.card').previousElementSibling.remove();
+		$('#item-metadata').closest('.card').classList.add('d-none');
+	}
+
 	for (const key in item.metadata) {
 		const tpl = cloneTemplate('#tpl-metadata');
 		$('.datagrid-title', tpl).innerText = key;

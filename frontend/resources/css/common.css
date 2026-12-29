@@ -1210,6 +1210,275 @@ This way, we only add space below a heading if a description is present.
 	text-align: right;
 }
 
+/* a workout: the map on one side, what was measured on the other */
+.workout {
+	--w-time: #b7791f;
+	--w-distance: #0284c7;
+	--w-energy: #db2777;
+	--w-heart: #e5322d;
+	--w-speed: #0891a5;
+	--w-cadence: #2f9e44;
+	--w-elevation: #5c940d;
+	--w-power: #7c3aed;
+	--w-surface: #fff;
+	--w-tile: #f3f4f7;
+	--w-ink: #111318;
+	--w-muted: #6b7280;
+	--w-line: #e5e7eb;
+	padding: 24px;
+	border-radius: 24px;
+	background: var(--w-surface);
+	color: var(--w-ink);
+	font-variant-numeric: tabular-nums;
+}
+
+[data-bs-theme="dark"] .workout {
+	--w-time: #ffe620;
+	--w-distance: #0ab4ff;
+	--w-energy: #ff4f9a;
+	--w-heart: #ff453a;
+	--w-speed: #3be8e4;
+	--w-cadence: #7ddc4a;
+	--w-elevation: #a3e635;
+	--w-power: #b79bff;
+	--w-surface: #0d0f14;
+	--w-tile: #1b1e26;
+	--w-ink: #fff;
+	--w-muted: #9aa1ad;
+	--w-line: #2a2e38;
+}
+
+.workout-head {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.workout-icon {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 52px;
+	height: 52px;
+	border-radius: 50%;
+	background: var(--w-tile);
+	color: #ea580c;
+}
+
+.workout-icon svg {
+	width: 28px;
+	height: 28px;
+}
+
+.workout-title {
+	font-size: 24px;
+	font-weight: 700;
+	line-height: 1.2;
+}
+
+.workout-muted {
+	color: var(--w-muted);
+	font-size: 14px;
+}
+
+.workout-weather {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-left: auto;
+	text-align: right;
+}
+
+.workout-weather svg {
+	width: 36px;
+	height: 36px;
+	color: #f59e0b;
+}
+
+.workout-weather b {
+	font-size: 26px;
+	font-weight: 600;
+	line-height: 1.1;
+}
+
+.workout-heroes {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 14px 44px;
+	margin: 22px 0;
+}
+
+.workout-hero {
+	color: var(--c);
+	font-size: 34px;
+	font-weight: 600;
+	line-height: 1.15;
+	letter-spacing: -.02em;
+}
+
+.workout-hero small,
+.workout-tile small {
+	margin-left: 4px;
+	font-size: .55em;
+	font-weight: 600;
+	letter-spacing: 0;
+}
+
+.workout-body {
+	display: grid;
+	gap: 28px;
+}
+
+.workout-side {
+	display: grid;
+	gap: 14px;
+	align-content: start;
+	min-width: 0;
+}
+
+@media (min-width: 992px) {
+	.workout-body.workout-two {
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	}
+}
+
+.workout-map {
+	height: 360px;
+	border-radius: 20px;
+	overflow: hidden;
+	background: var(--w-tile);
+}
+
+.workout-dot {
+	width: 18px;
+	height: 18px;
+	border: 3px solid #fff;
+	border-radius: 50%;
+	background: var(--c);
+	box-shadow: 0 1px 5px rgb(0 0 0 / .4);
+}
+
+.workout-tiles {
+	display: grid;
+	gap: 10px;
+	grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+}
+
+.workout-tile {
+	padding: 12px 14px;
+	border-radius: 16px;
+	background: var(--w-tile);
+	font-size: 20px;
+	font-weight: 600;
+	line-height: 1.3;
+}
+
+.workout-tile .workout-muted {
+	font-size: 13px;
+	font-weight: 400;
+}
+
+.workout-effort {
+	display: flex;
+	gap: 3px;
+	margin-top: 6px;
+}
+
+.workout-effort i {
+	flex: 1;
+	height: 6px;
+	border-radius: 3px;
+	background: var(--w-line);
+}
+
+.workout-effort i.on {
+	background: var(--w-power);
+}
+
+.workout-charts {
+	display: grid;
+	gap: 18px;
+	align-content: start;
+	min-width: 0;
+	border-radius: 12px;
+	cursor: crosshair;
+	touch-action: pan-y;
+}
+
+.workout-chart {
+	position: relative;
+	color: var(--c);
+}
+
+.workout-chart-head {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+	margin-bottom: 6px;
+	color: var(--w-ink);
+	font-weight: 600;
+}
+
+.workout-chart-head span:last-child {
+	margin-left: auto;
+}
+
+.workout-chart svg {
+	display: block;
+	width: 100%;
+	height: 76px;
+	border-bottom: 1px solid var(--w-line);
+	fill: currentColor;
+}
+
+.workout-chart rect {
+	transition: opacity .12s linear;
+}
+
+.workout-charts.workout-touched rect:not(.on) {
+	opacity: .3;
+}
+
+.workout-line {
+	position: absolute;
+	top: 26px;
+	bottom: 0;
+	width: 2px;
+	margin-left: -1px;
+	background: currentColor;
+	pointer-events: none;
+}
+
+.workout-value {
+	position: absolute;
+	top: -8px;
+	padding: 5px 12px;
+	border-radius: 10px;
+	background: var(--c);
+	color: #fff;
+	font-weight: 700;
+	white-space: nowrap;
+	pointer-events: none;
+}
+
+[data-bs-theme="dark"] .workout-value {
+	color: #0d0f14;
+}
+
+.workout-axis {
+	display: flex;
+	justify-content: space-between;
+	color: var(--w-muted);
+	font-size: 13px;
+}
+
+.day-detail.day-detail-workout {
+	max-height: none;
+	padding: 0;
+	border-radius: 24px;
+	overflow: hidden;
+}
+
 /* a sticker has no bubble */
 .chat-whatsapp.chat-sticker .chat-bubble,
 [data-bs-theme="dark"] .chat-whatsapp.chat-sticker .chat-bubble {

@@ -642,6 +642,114 @@ def nome_attivita(tipo):
     return ATTIVITA.get(nome) or re.sub(r"(?<=[a-z])(?=[A-Z])", " ", nome).capitalize() or "Workout"
 
 
+# le altre misure di un allenamento: come si chiamano, in che unità si scrivono, con quanti decimali, e quanto valgono le unità di Salute
+MISURE = {
+    "HeartRate": ("Heart rate", "bpm", 0, {"count/min": 1, "count/s": 60}),
+    "RunningPower": ("Power", "W", 0, {"W": 1}),
+    "CyclingPower": ("Power", "W", 0, {"W": 1}),
+    "CyclingCadence": ("Cadence", "rpm", 0, {"count/min": 1}),
+    "RunningStrideLength": ("Stride length", "m", 2, {"m": 1, "cm": 0.01, "ft": 0.3048}),
+    "RunningVerticalOscillation": ("Vertical oscillation", "cm", 1, {"cm": 1, "m": 100, "in": 2.54}),
+    "RunningGroundContactTime": ("Ground contact time", "ms", 0, {"ms": 1, "s": 1000}),
+}
+CON_ESTREMI = ("Heart rate", "Power")  # delle altre basta la media
+TOTALI = {"StepCount": "Steps", "SwimmingStrokeCount": "Strokes", "FlightsClimbed": "Flights climbed"}
+VELOCITA = {"km/hr": 1, "km/h": 1, "mi/hr": 1.609344, "m/s": 3.6}
+METRI = {"m": 1, "cm": 0.01, "km": 1000, "ft": 0.3048, "yd": 0.9144, "mi": 1609.344}
+A_PIEDI = ("Running", "Walking", "Hiking")
+CURVE = ("Heart rate", "Speed", "Cadence", "Elevation", "Power")
+# nell'ordine di HKWeatherCondition, da 1
+TEMPO = ("Clear", "Fair", "Partly cloudy", "Mostly cloudy", "Cloudy", "Fog", "Haze", "Windy", "Blustery", "Smoke", "Dust", "Snow", "Hail", "Sleet",
+         "Freezing drizzle", "Freezing rain", "Rain and hail", "Rain and snow", "Rain and sleet", "Snow and sleet", "Drizzle", "Scattered showers",
+         "Showers", "Thunderstorms", "Tropical storm", "Hurricane", "Tornado")
+
+
+def scritto(n, unita="", decimali=0):
+    return f"{n:.{decimali}f} {unita}".strip()
+
+
+def al_minuto(secondi):
+    return f"{int(secondi // 60)}:{int(secondi % 60):02d}"
+
+
+def durata(secondi):
+    secondi = round(secondi)
+    return f"{secondi // 3600}:{secondi // 60 % 60:02d}:{secondi % 60:02d}" if secondi >= 3600 else al_minuto(secondi)
+
+
+def dettagli(e, attivita, km, kcal, minuti, trascorsi):
+    """Tutto il resto che si sa di un allenamento, già scritto come va letto."""
+    d, passi = {}, None
+    if minuti:
+        d["Duration"] = durata(minuti * 60)
+    for s in e.iter("WorkoutStatistics"):
+        tipo, unita = (s.get("type") or "").removeprefix("HKQuantityTypeIdentifier"), s.get("unit")
+        media, minimo, massimo, somma = (numero(s.get(k)) for k in ("average", "minimum", "maximum", "sum"))
+        if tipo in MISURE and unita in MISURE[tipo][3]:
+            nome, scritta, decimali, unita_note = MISURE[tipo]
+            for quale, valore in (("", media), (" min", minimo), (" max", massimo)):
+                if valore and (not quale or nome in CON_ESTREMI) and not (nome == "Power" and quale == " min"):
+                    d[nome + quale] = scritto(valore * unita_note[unita], scritta, decimali)
+        elif tipo in TOTALI and somma:
+            d[TOTALI[tipo]] = scritto(somma)
+            passi = somma if tipo == "StepCount" else passi
+        elif tipo in ("RunningSpeed", "CyclingSpeed") and massimo and unita in VELOCITA:
+            d["Speed max"] = scritto(massimo * VELOCITA[unita], "km/h", 1)
+        elif tipo == "BasalEnergyBurned" and somma and unita in CHILOCALORIE and kcal:
+            d["Total calories"] = scritto(somma * CHILOCALORIE[unita] + kcal)
+        elif tipo == "WorkoutEffortScore" and media:
+            d["Effort"] = f"{round(media)}/10"
+        elif tipo == "EstimatedWorkoutEffortScore" and media:
+            d.setdefault("Effort", f"{round(media)}/10")
+    if passi and minuti and attivita in A_PIEDI:
+        d["Cadence"] = scritto(passi / minuti, "spm")
+    if km and minuti:
+        if attivita in A_PIEDI:
+            d["Pace"] = al_minuto(minuti * 60 / km) + " /km"
+        elif attivita == "Swimming":
+            d["Pace"] = al_minuto(minuti * 6 / km) + " /100 m"
+        else:
+            d["Speed"] = scritto(km / minuti * 60, "km/h", 1)
+    for m in e.iter("MetadataEntry"):
+        nome, valore = (m.get("key") or "").removeprefix("HK"), m.get("value") or ""
+        n, _, unita = valore.partition(" ")
+        n = numero(n)
+        if n is None:
+            continue
+        if nome == "IndoorWorkout":
+            d["Place"] = "Indoor" if n else "Outdoor"
+        elif nome in ("ElevationAscended", "ElevationDescended") and unita in METRI:
+            d["Elevation gain" if nome == "ElevationAscended" else "Elevation loss"] = scritto(n * METRI[unita], "m")
+        elif nome == "WeatherTemperature" and unita in ("degC", "degF"):
+            d["Temperature"] = scritto(n if unita == "degC" else (n - 32) / 1.8, "°C")
+        elif nome == "WeatherHumidity" and unita == "%":
+            d["Humidity"] = scritto(n / 100 if n > 100 else n, "%")
+        elif nome == "WeatherCondition" and 1 <= n <= len(TEMPO):
+            d["Conditions"] = TEMPO[int(n) - 1]
+        elif nome == "AverageMETs":
+            d["METs"] = scritto(n, "", 1)
+        elif nome == "MaximumSpeed" and unita in VELOCITA:
+            d.setdefault("Speed max", scritto(n * VELOCITA[unita], "km/h", 1))
+    giri = sum(v.get("type") == "HKWorkoutEventTypeLap" for v in e.iter("WorkoutEvent"))
+    if giri:
+        d["Laps"] = str(giri)
+    if trascorsi - minuti >= 1:
+        d["Paused"] = scritto(trascorsi - minuti, "min")
+    # questi due li scrive solo l'app per iPhone: valori a intervalli uguali dall'inizio alla fine, e il percorso come lo scrive Google
+    for c in e.iter("WorkoutCurve"):
+        valori = c.get("values") or ""
+        if c.get("type") in CURVE and len(valori) < 5000 and re.fullmatch(r"[-0-9.,]*[0-9][-0-9.,]*", valori):
+            d[c.get("type") + " curve"] = valori
+    for p in e.iter("WorkoutRoute"):
+        linea = p.get("line") or ""
+        if len(linea) < 100_000 and re.fullmatch(r"[?-~]+", linea):
+            d["Route"] = linea
+            tempi = p.get("times") or ""  # i secondi passati da un punto all'altro
+            if len(tempi) < 100_000 and re.fullmatch(r"\d+(,\d+)*", tempi):
+                d["Route times"] = tempi
+    return d
+
+
 def allenamento(e):
     """Un elemento Workout dell'esportazione. Restituisce None se manca l'orario."""
     def misura(valore, unita, tabella):
@@ -661,9 +769,11 @@ def allenamento(e):
         elif tipo == "ActiveEnergyBurned":
             kcal = kcal or misura(s.get("sum"), s.get("unit"), CHILOCALORIE)
     minuti = misura(e.get("duration"), e.get("durationUnit"), MINUTI) or (fine - inizio).total_seconds() / 60
-    a = {"activity": nome_attivita(e.get("workoutActivityType") or ""), "start": inizio.isoformat(),
+    attivita = nome_attivita(e.get("workoutActivityType") or "")
+    a = {"activity": attivita, "start": inizio.isoformat(),
          "end": fine.isoformat(), "minutes": round(minuti), "km": round(km, 2) if km else None,
-         "kcal": round(kcal) if kcal else None, "source": e.get("sourceName")}
+         "kcal": round(kcal) if kcal else None, "source": e.get("sourceName"),
+         "details": dettagli(e, attivita, km, kcal, minuti, (fine - inizio).total_seconds() / 60) or None}
     return {k: v for k, v in a.items() if v is not None}
 
 
@@ -693,6 +803,10 @@ def leggi_allenamenti(flusso):
     lettore.close()
 
 
+def quanto(a):
+    return len(a) + len(a.get("details", {}))
+
+
 def senza_doppioni(elenco):
     """Lo stesso allenamento può esserci due volte, salvato da due app: vale quello che dice di più."""
     tenuti = []
@@ -704,7 +818,7 @@ def senza_doppioni(elenco):
                 tenuti.append(a)
                 break
             if tenuti[i]["activity"] == a["activity"]:
-                if len(a) > len(tenuti[i]):
+                if quanto(a) > quanto(tenuti[i]):
                     tenuti[i] = a
                 break
         else:
@@ -734,6 +848,10 @@ def importa_salute(file):
     tl = Timelinize()
     tl.apri()
     lavoro = tl.importa(SALUTE, [scrivi(SALUTE + ".json", {"workouts": trovati})])
+    # l'app per iPhone ne manda pochi alla volta, uno scritto sopra l'altro: prima questi vanno letti tutti
+    fine = time.monotonic() + 100
+    while time.monotonic() < fine and tl.esito(lavoro) in ("queued", "started"):
+        time.sleep(1)
     return "1 workout" if len(trovati) == 1 else f"{len(trovati)} workouts", lavoro
 
 
@@ -1499,7 +1617,8 @@ class Pagina(BaseHTTPRequestHandler):
             "fonti": [{"nome": n, "attiva": attiva(n), "ultimo": risultati.get(n), "url": c.get(n, {}).get("url"),
                        "chiave": bool(c.get(n, {}).get("chiave")), "scelta": bool(c.get(n, {}).get(SCELTA.get(n))),
                        **({"homelab": c.get(n, {}).get("homelab", [])} if n == "github" else {})}
-                      for n in FONTI] + [{"nome": n, "attiva": n in risultati, "ultimo": risultati.get(n)} for n in CARICATE],
+                      for n in FONTI] + [{"nome": n, "attiva": n in risultati, "ultimo": risultati.get(n),
+                                         **({"dettagli": True} if n == SALUTE else {})} for n in CARICATE],
         })
 
     def carica(self, fonte):

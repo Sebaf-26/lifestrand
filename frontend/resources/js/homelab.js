@@ -7,14 +7,15 @@ tlz.pageControllers["/pages/homelab.html"] = {
 	async render() {
 		homelabView = "changes";
 		homelabShown = homelabPage;
-		const [found, integrations] = await Promise.all([
-			app.SearchItems({
-				repo: tlz.openRepos[0].instance_id, data_source: homelabSources, classification: ["event"],
-				flat: true, sort: "DESC", limit: -1,
-			}),
-			app.Integrations().catch(() => null),
-		]);
-		homelabItems = (found.items || []).filter(item => item.timestamp && item.metadata?.Type == "homelab");
+		const integrations = await app.Integrations().catch(() => null);
+		// the repositories about the servers, chosen in the page of GitHub
+		const repositories = integrations?.status?.fonti.find(f => f.nome == "github")?.homelab || [];
+		const found = await app.SearchItems({
+			repo: tlz.openRepos[0].instance_id, data_source: [...homelabSources, ...(repositories.length ? ["github_activity"] : [])],
+			classification: ["event"], flat: true, sort: "DESC", limit: -1,
+		});
+		homelabItems = (found.items || []).filter(item => item.timestamp && (item.metadata?.Type == "homelab"
+			|| (item.metadata?.Kind == "commit" && repositories.includes(item.metadata.Repository))));
 		showHomelabSetup(integrations?.status?.fonti || []);
 		showHomelab();
 	},
@@ -67,11 +68,23 @@ function homelabEntry(item, time) {
 	row.className = "homelab-entry";
 	clock.className = "text-secondary";
 	clock.innerText = time.toFormat('HH:mm');
-	const info = integrationInfo[item.data_source_name];
+	const info = integrationInfo[item.data_source_name == "github_activity" ? "github" : item.data_source_name];
 	icon.src = `/ds-image/${info.icon}`;
 	icon.alt = info.title;
 	text.className = "homelab-text";
-	text.innerText = item.data_text;
+	if (item.metadata.Kind == "commit") {
+		const link = document.createElement('a');
+		link.innerText = item.data_text.split("\n")[0];
+		link.className = "text-reset";
+		if (item.metadata.URL?.startsWith("https://")) {
+			link.href = item.metadata.URL;
+			link.target = "_blank";
+			link.rel = "noopener";
+		}
+		text.append(link);
+	} else {
+		text.innerText = item.data_text;
+	}
 	if (item.metadata.Failed) {
 		text.classList.add('text-danger');
 	}

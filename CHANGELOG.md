@@ -4,6 +4,9 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 
 ## 2026-12-29
 
+### Aggiunto
+- Un repository di GitHub che riguarda i propri server si può mostrare anche in Homelab: lo si sceglie nella pagina GitHub e si spunta «Show in Homelab too». In «Changes» compaiono i suoi commit.
+
 ### Corretto
 - GitHub: le chiavi in sola lettura non vengono più rifiutate come se potessero modificare il codice.
 

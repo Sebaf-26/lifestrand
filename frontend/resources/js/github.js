@@ -1,7 +1,7 @@
 // What was done in one's own repositories: commits, releases and new repositories.
 
 const githubPage = 200;
-let githubItems = [], githubShown = githubPage;
+let githubItems = [], githubInHomelab = null, githubShown = githubPage;
 
 tlz.pageControllers["/pages/github.html"] = {
 	async render() {
@@ -15,6 +15,7 @@ tlz.pageControllers["/pages/github.html"] = {
 		]);
 		githubItems = (found.items || []).filter(item => item.timestamp && item.metadata?.Type == "github");
 		const source = integrations?.status?.fonti.find(f => f.nome == "github");
+		githubInHomelab = source?.homelab || null; // unknown if the sync service is not responding
 		$('#github-setup').classList.toggle('d-none', !source || source.attiva);
 
 		const names = [...new Set(githubItems.map(item => item.metadata.Repository))].sort((a, b) => a.localeCompare(b));
@@ -26,6 +27,8 @@ tlz.pageControllers["/pages/github.html"] = {
 
 function showGitHub() {
 	const chosen = $('#github-repository').value;
+	$('#github-homelab-row').classList.toggle('d-none', !chosen || !githubInHomelab);
+	$('#github-homelab').checked = !!githubInHomelab?.includes(chosen);
 	const items = githubItems.filter(item => !chosen || item.metadata.Repository == chosen);
 	const days = new Map();
 	for (const item of items.slice(0, githubShown)) {
@@ -74,6 +77,20 @@ function githubRepository(name, entries) {
 on('change', '#github-repository', () => {
 	githubShown = githubPage;
 	showGitHub();
+});
+
+on('change', '#github-homelab', async event => {
+	const chosen = $('#github-repository').value;
+	const homelab = githubInHomelab.filter(name => name != chosen).concat(event.target.checked ? chosen : []);
+	try {
+		await app.IntegrationsConfig({ name: "github", homelab });
+		githubInHomelab = homelab;
+	} catch {
+		notify({ type: "danger", title: "The change was not saved" });
+	}
+	if ($('#github-homelab')) {
+		showGitHub();
+	}
 });
 
 on('click', '#github-more', () => {

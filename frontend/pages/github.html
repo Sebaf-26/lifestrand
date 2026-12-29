@@ -7,8 +7,12 @@
 			<div class="col">
 				<h2 class="page-title">GitHub</h2>
 			</div>
-			<div class="col-auto">
-				<select id="github-repository" class="form-select d-none" aria-label="Repository"></select>
+			<div class="col-auto d-flex flex-wrap align-items-center gap-3">
+				<label id="github-homelab-row" class="form-check mb-0 d-none">
+					<input type="checkbox" class="form-check-input" id="github-homelab">
+					<span class="form-check-label">Show in Homelab too</span>
+				</label>
+				<select id="github-repository" class="form-select w-auto d-none" aria-label="Repository"></select>
 			</div>
 		</div>
 	</div>

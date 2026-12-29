@@ -1315,6 +1315,10 @@ def configura(nome, dati):
     """Salva indirizzo e chiave, solo dopo averli provati. Solleva ValueError con il motivo."""
     c = configurazione()
     vecchia = c.get(nome, {})
+    if nome == "github" and isinstance(dati.get("homelab"), list):
+        # solo quali repository mostrare anche fra le modifiche dei server: la chiave non c'entra
+        c[nome] = {**vecchia, "homelab": sorted({str(r)[:100] for r in dati["homelab"][:100]})}
+        return salva_configurazione(c)
     accesa = bool(dati.get("accesa"))
     if nome == "immich" or not accesa:
         c[nome] = {**vecchia, "accesa": accesa}
@@ -1345,7 +1349,7 @@ def configura(nome, dati):
         c[nome] = {**configura_proxmox(url, chiave), "accesa": True}
         return salva_configurazione(c)
     if nome == "github":
-        c[nome] = {**configura_github(chiave), "accesa": True}
+        c[nome] = {**configura_github(chiave), "accesa": True, "homelab": vecchia.get("homelab", [])}
         return salva_configurazione(c)
     percorso, giusta = PROVE[nome]
     try:
@@ -1476,7 +1480,8 @@ class Pagina(BaseHTTPRequestHandler):
             "occupato": OCCUPATO.locked(),
             "corrente": CORRENTE["fonte"],
             "fonti": [{"nome": n, "attiva": attiva(n), "ultimo": risultati.get(n), "url": c.get(n, {}).get("url"),
-                       "chiave": bool(c.get(n, {}).get("chiave")), "scelta": bool(c.get(n, {}).get(SCELTA.get(n)))}
+                       "chiave": bool(c.get(n, {}).get("chiave")), "scelta": bool(c.get(n, {}).get(SCELTA.get(n))),
+                       **({"homelab": c.get(n, {}).get("homelab", [])} if n == "github" else {})}
                       for n in FONTI] + [{"nome": n, "attiva": n in risultati, "ultimo": risultati.get(n)} for n in CARICATE],
         })
 

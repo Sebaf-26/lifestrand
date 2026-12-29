@@ -200,6 +200,56 @@ function workoutMap(route, dark) {
 	return { element, move };
 }
 
+// workoutPlayed returns what was playing during the workout: music, podcasts, and what was watched if one didn't go out.
+async function workoutPlayed(item) {
+	const start = dayTime(item), end = dayEnd(item), out = item.metadata.Route || item.metadata.Place == "Outdoor";
+	const { items } = await daySearch({
+		classification: ["event", "media"], limit: 1000, sort: "ASC", strict_start_timestamp: true,
+		start_timestamp: start.minus({ hours: 4 }).toISO(), end_timestamp: end.toISO(), // a podcast may have begun long before
+	});
+	const played = [];
+	for (const other of items || []) {
+		const meta = other.metadata || {}, type = String(meta.Type || "").toLowerCase();
+		const show = meta["Episode Show"] || meta.Audiobook, video = type == "movie" || type == "episode";
+		if (!(type == "track" || meta.Track || show || meta.Episode && !video || video && !out)) continue;
+		// a song that was ending as one began, or that began as one stopped, doesn't count
+		const from = Math.max(dayTime(other).diff(start, 'seconds').seconds, 0), to = Math.min(dayEnd(other).diff(start, 'seconds').seconds, end.diff(start, 'seconds').seconds);
+		const known = other.timespan && dayEnd(other) > dayTime(other);
+		if (known ? to - from < 20 : dayTime(other) < start || dayTime(other) >= end) continue;
+		const song = daySong(other);
+		const [title, more] = video ? [meta.Show || other.data_text, meta.Show ? (other.data_text || "").replace(`${meta.Show} · `, "") : ""]
+			: show ? [meta.Episode || meta["Audiobook Chapter"] || show, show] : [song.title, song.artist];
+		const last = played[played.length - 1];
+		// paused and taken up again
+		if (last && last.title == title && last.more == more) last.to = Math.max(last.to, to);
+		else played.push({ title, more, from, to: known ? to : from, video, item: other });
+	}
+	return played;
+}
+
+function workoutPlayedElement(played, touch) {
+	const list = workoutBox('workout-played-list');
+	const tiles = played.map(({ title, more, from, to, video, item }) => {
+		const cover = dayImage(dayCover(item), video ? dayIcons.video : dayIcons.music);
+		cover.classList.toggle('day-image-square', !video);
+		const a = document.createElement('a'), name = document.createElement('b');
+		a.href = `/items/${item.repo_id}/${item.id}`;
+		a.className = 'workout-play';
+		name.innerText = title;
+		a.append(cover, workoutBox('workout-play-text', name, workoutBox('workout-muted', more)));
+		a.addEventListener('pointerenter', () => touch((from + to) / 2));
+		a.addEventListener('pointerleave', () => touch(null));
+		list.append(a);
+		return a;
+	});
+	const show = seconds => tiles.forEach((tile, i) => {
+		const on = seconds !== null && played[i].from <= seconds && seconds < played[i].to;
+		if (on && !tile.classList.contains('on')) list.scrollTo({ left: tile.offsetLeft - list.offsetLeft - (list.clientWidth - tile.offsetWidth) / 2, behavior: 'smooth' });
+		tile.classList.toggle('on', on);
+	});
+	return { element: workoutBox('workout-played', workoutBox('workout-chart-head', played.every(p => p.video) ? "Watching" : "Listening to"), list), show };
+}
+
 function workoutElement(item) {
 	const meta = item.metadata, dark = !!document.querySelector('html[data-bs-theme="dark"], body[data-bs-theme="dark"]');
 	const start = dayTime(item), seconds = Math.max(dayEnd(item).diff(start, 'seconds').seconds, 1);
@@ -238,9 +288,11 @@ function workoutElement(item) {
 
 	const route = workoutRoute(item), map = route.length > 1 ? workoutMap(route, dark) : null, placeAt = workoutPlace(item, route);
 	const charts = measures.map(measure => workoutChart(measure, 72)), box = workoutBox('workout-charts', ...charts.map(c => c.element));
+	let playing = null, hovered = false;
 	const show = part => {
 		box.classList.toggle('workout-touched', part !== null);
 		charts.forEach(chart => chart.show(part));
+		if (part === null || !hovered) playing?.show(part === null ? null : part * seconds);
 		map?.move(part === null ? null : placeAt(part * seconds));
 		time.innerText = part === null ? "0:00" : "";
 		now.innerText = part === null ? "" : clock(part * seconds);
@@ -271,5 +323,14 @@ function workoutElement(item) {
 	const side = map || tiles.length ? workoutBox('workout-side', map?.element, tiles.length ? workoutBox('workout-tiles', ...tiles) : null) : null;
 	const body = workoutBox('workout-body', side, charts.length ? box : null);
 	body.classList.toggle('workout-two', !!side && charts.length > 0);
-	return workoutBox('workout', head, workoutBox('workout-heroes', ...heroes), body);
+	const element = workoutBox('workout', head, workoutBox('workout-heroes', ...heroes), body);
+	workoutPlayed(item).then(played => {
+		if (!played.length) return;
+		playing = workoutPlayedElement(played, at => {
+			hovered = at !== null; // the list stays still under the pointer
+			show(at === null ? null : at / seconds);
+		});
+		element.append(playing.element);
+	}).catch(err => console.error("what was playing during the workout:", err));
+	return element;
 }

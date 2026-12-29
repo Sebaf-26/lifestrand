@@ -4,7 +4,7 @@
 Only those two or three sentences leave this computer, and only when something was changed
 on a server of the local network over SSH: never the chats, the commands or their results.
 
-  lifestrand-notes.py install http://ADDRESS:PORT [words to leave out, separated by commas]
+  lifestrand-notes.py install http://ADDRESS:PORT [words to leave out, separated by commas] [key]
   lifestrand-notes.py            sends what is new (this is what runs every hour)
   lifestrand-notes.py show       only shows what would be sent
   lifestrand-notes.py uninstall
@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import urllib.error
 import urllib.parse
 import urllib.request
 
@@ -135,7 +136,8 @@ def send(settings):
     sent = hashlib.sha256(body).hexdigest()
     if state.get("sent") != sent:
         request = urllib.request.Request(settings["address"] + "/api/integrations-upload?name=claude_code", data=body, method="POST",
-                                         headers={"Origin": settings["address"], "Content-Type": "application/octet-stream"})
+                                         headers={"Origin": settings["address"], "Content-Type": "application/octet-stream",
+                                                  **({"Authorization": "Bearer " + settings["key"]} if settings.get("key") else {})})
         with urllib.request.urlopen(request, timeout=60) as response:
             if json.load(response).get("started"):
                 state["sent"] = sent
@@ -149,7 +151,7 @@ def launchctl(*arguments):
     return subprocess.run(["launchctl", *arguments], capture_output=True).returncode
 
 
-def install(address, words=""):
+def install(address, words="", key=""):
     parts = urllib.parse.urlsplit(address)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         sys.exit("The address has to be like http://ADDRESS:PORT")
@@ -157,7 +159,7 @@ def install(address, words=""):
     os.makedirs(os.path.dirname(AGENT), exist_ok=True)
     if os.path.realpath(__file__) != os.path.realpath(PROGRAM):
         shutil.copyfile(__file__, PROGRAM)
-    settings = {"address": f"{parts.scheme}://{parts.netloc}", "leave_out": [w.strip() for w in words.split(",") if w.strip()]}
+    settings = {"address": f"{parts.scheme}://{parts.netloc}", "leave_out": [w.strip() for w in words.split(",") if w.strip()], "key": key}
     save(SETTINGS, settings)
     if os.path.exists(STATE):
         os.remove(STATE)
@@ -187,7 +189,7 @@ def main():
     what = sys.argv[1] if len(sys.argv) > 1 else "send"
     settings = load(SETTINGS, {})
     try:
-        if what == "install" and len(sys.argv) in (3, 4):
+        if what == "install" and len(sys.argv) in (3, 4, 5):
             install(*sys.argv[2:])
         elif what == "uninstall":
             uninstall()
@@ -200,6 +202,10 @@ def main():
             send(settings)
         else:
             sys.exit(__doc__)
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            sys.exit("Lifestrand has a password: open Claude Code in Import/Integrations and run the new command")
+        sys.exit(f"Lifestrand refused the notes: {e}")
     except OSError as e:
         sys.exit(f"Lifestrand is not responding: {e}")
 

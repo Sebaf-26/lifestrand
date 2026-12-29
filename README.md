@@ -62,7 +62,7 @@ If something in an export can't be brought in, the page of the import says what 
 
 With Docker: the images are built from this repository with [`docker-compose.yml`](docker-compose.yml), where the variables to set are listed at the top (in Italian). There are no prebuilt releases.
 
-There is no password: anyone who can reach the port sees everything, so keep it on your own network.
+Set a password in Settings → Password: until then, anyone who can reach the port sees everything. Either way, keep it on your own network.
 
 ## Develop
 

@@ -5,7 +5,13 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 ## 2026-12-29
 
 ### Aggiunto
+- Accesso con password, che si sceglie in Settings → Password. Finché non c'è, resta tutto aperto come prima. Dopo, senza password non si vedono pagine, foto né dati; chi sbaglia più volte deve aspettare e cambiarla chiude le sessioni aperte sugli altri dispositivi.
+- Con la password attiva le importazioni automatiche continuano da sole. Il programma per Mac che manda le note di Claude Code va installato di nuovo con il comando della guida, che ora contiene una chiave valida solo per quelle note.
+- Password dimenticata: la variabile `TIMELINIZE_SENZA_PASSWORD` dello stack toglie il blocco per sceglierne una nuova.
 - Un repository di GitHub che riguarda i propri server si può mostrare anche in Homelab: lo si sceglie nella pagina GitHub e si spunta «Show in Homelab too». In «Changes» compaiono i suoi commit.
+
+### Modificato
+- Con una password, «Log Out» chiude la sessione invece dell'archivio.
 
 ### Corretto
 - GitHub: le chiavi in sola lettura non vengono più rifiutate come se potessero modificare il codice.

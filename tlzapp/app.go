@@ -56,6 +56,7 @@ type App struct {
 	commands map[string]Endpoint
 
 	server server
+	access *accessControl
 
 	pyServer   *exec.Cmd
 	pyServerMu *sync.Mutex
@@ -100,6 +101,7 @@ func New(ctx context.Context, cfg *Config, embeddedWebsite fs.FS) (*App, error) 
 		log:             timeline.Log,
 		embeddedWebsite: embeddedWebsite,
 		pyServerMu:      new(sync.Mutex),
+		access:          newAccessControl(filepath.Join(filepath.Dir(DefaultConfigFilePath()), "access.json"), timeline.Log.Named("access")),
 	}
 	newApp.server = server{
 		app:      newApp,

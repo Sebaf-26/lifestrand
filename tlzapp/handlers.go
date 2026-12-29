@@ -31,6 +31,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/gorilla/websocket"
 	"github.com/timelinize/timelinize/timeline"
@@ -215,7 +216,7 @@ func (s *server) handleFileStat(w http.ResponseWriter, r *http.Request) error {
 	return jsonResponse(w, result, nil)
 }
 
-func (server) handleLogs(w http.ResponseWriter, r *http.Request) error {
+func (s server) handleLogs(w http.ResponseWriter, r *http.Request) error {
 	conn, err := wsUpgrader.Upgrade(w, r, nil)
 	if err != nil {
 		return Error{
@@ -230,6 +231,26 @@ func (server) handleLogs(w http.ResponseWriter, r *http.Request) error {
 	// while the client is connected, broadcast the logs to it
 	timeline.AddLogConn(conn)
 	defer timeline.RemoveLogConn(conn)
+
+	// a connection doesn't outlive the session it was opened with
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		const interval = 15 * time.Second
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-ticker.C:
+				if !s.app.access.allowed(r) {
+					conn.Close()
+					return
+				}
+			}
+		}
+	}()
 
 	// simply keep the connection open until the client closes it
 	for {

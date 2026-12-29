@@ -79,6 +79,13 @@ func (s server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	// ok, we're all set up, so actual handling can happen now
+	if !s.app.access.allowed(r) {
+		s.serveLocked(rec, r)
+		return
+	}
+	if r.URL.Path == apiBasePath+"login" {
+		r.Body = http.MaxBytesReader(rec, r.Body, maxLoginSize) // it's open to anyone
+	}
 	s.mux.ServeHTTP(rec, r)
 }
 

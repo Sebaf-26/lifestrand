@@ -17,6 +17,7 @@ import os
 import random
 import re
 import shutil
+import secrets
 import socket
 import ssl
 import sys
@@ -37,6 +38,7 @@ INGRESSO = ENV("CARTELLA_TIMELINIZE", "/imports/sincronizzati")  # la stessa, vi
 STATO = os.path.join(USCITA, "stato.json")
 CONFIG = os.path.join(ENV("CARTELLA_CONFIGURAZIONE", "/config"), "integrazioni.json")  # non visibile a Timelinize
 RISULTATI = os.path.join(USCITA, "risultati.json")
+CHIAVE = os.path.join(USCITA, ".chiave")              # apre a questo servizio le poche funzioni che usa (tlzapp/access.go)
 PORTA = 8080                                        # solo per Timelinize, non esposta
 UTC = dt.timezone.utc
 SOVRAPPOSIZIONE = dt.timedelta(days=7)              # si ripassa sempre l'ultima settimana
@@ -78,11 +80,26 @@ def scrivi(nome, contenuto):
     return f"{INGRESSO}/{nome}"
 
 
+def prepara_chiave():
+    """La chiave nasce una volta sola. Lifestrand la legge dalla stessa cartella, che vede in sola lettura."""
+    if os.path.exists(CHIAVE) and os.path.getsize(CHIAVE) >= 32:
+        return
+    os.makedirs(USCITA, exist_ok=True)
+    provvisorio = CHIAVE + ".tmp"
+    if os.path.exists(provvisorio):
+        os.remove(provvisorio)
+    with open(os.open(provvisorio, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
+        f.write(secrets.token_hex(32))
+    os.replace(provvisorio, CHIAVE)
+
+
 class Timelinize:
     def __init__(self):
         self.base = ENV("TIMELINIZE_URL", "http://timelinize:12002").rstrip("/") + "/api/"
         origine = ENV("TLZ_ORIGIN", "").rstrip("/")
         self.testate = {"Origin": origine, "Host": urllib.parse.urlsplit(origine).netloc} if origine else {}
+        with open(CHIAVE, encoding="utf-8") as f:
+            self.testate["Authorization"] = "Bearer " + f.read().strip()
         self.archivio = None
 
     def apri(self):
@@ -1553,6 +1570,7 @@ def prossimo_giro(ora, adesso):
 
 
 def main():
+    prepara_chiave()
     if sys.argv[1:] == ["ora"]:
         sys.exit(0 if giro() else 1)
     ora = ENV("SINCRONIZZA_ORA", "05:00")

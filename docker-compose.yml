@@ -5,7 +5,8 @@
 #   TIMELINIZE_DATI       la cartella dei dati, per esempio /percorso/timelinize
 #   IMMICH_UPLOAD         la cartella upload di Immich; senza Immich, una cartella vuota
 #
-# Lifestrand non ha una password: chi raggiunge la porta vede tutto.
+# La password si sceglie in Settings: finché non c'è, chi raggiunge la porta vede tutto.
+# Se la dimentichi, imposta TIMELINIZE_SENZA_PASSWORD a 1, scegline una nuova e togli la variabile.
 # Va tenuto nella rete di casa, non dietro un indirizzo pubblico.
 services:
   timelinize:
@@ -26,6 +27,9 @@ services:
       # L'indirizzo con cui si apre la pagina: se non coincide, il server rifiuta le richieste.
       TLZ_ORIGIN: ${TIMELINIZE_INDIRIZZO:?Scrivi in Portainer con quale indirizzo apri la pagina, per esempio http://IP-DEL-SERVER:12002}
       TLZ_SYNC_URL: http://sync:8080
+      # La scrive il servizio sync, che la usa per importare anche quando c'è una password.
+      TLZ_SYNC_KEY_FILE: /imports/sincronizzati/.chiave
+      TLZ_PASSWORD_OFF: ${TIMELINIZE_SENZA_PASSWORD:-}
     ports:
       - "${TIMELINIZE_PORTA:-12002}:12002"
     volumes:

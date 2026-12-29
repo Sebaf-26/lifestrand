@@ -330,10 +330,14 @@ const integrationGuides = {
 			button: "",
 			async start(guide) {
 				const origin = window.location.origin, file = '"$TMPDIR/lifestrand-notes.py"';
-				const words = guide.words ? ` '${guide.words.replaceAll("'", `'\\''`)}'` : "";
-				showGuideCommand(`curl -fsS ${origin}/resources/mac/lifestrand-notes.py -o ${file} && python3 ${file} install ${origin}${words}`);
-				const before = await guideLastTime("claude_code");
 				const step = guide.step;
+				if (guide.key === undefined) {
+					guide.key = (await app.NotesKey()).key; // it can only send these notes
+				}
+				if (guide != currentGuide || guide.step != step) return;
+				const words = guide.words || guide.key ? ` '${(guide.words || "").replaceAll("'", `'\\''`)}'` : "";
+				showGuideCommand(`curl -fsS ${origin}/resources/mac/lifestrand-notes.py -o ${file} && python3 ${file} install ${origin}${words}${guide.key ? " " + guide.key : ""}`);
+				const before = await guideLastTime("claude_code");
 				const wait = async () => {
 					if (!$('#modal-guide.show') || guide != currentGuide || guide.step != step) return;
 					const now = await guideLastTime("claude_code");

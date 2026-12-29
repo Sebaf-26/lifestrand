@@ -111,6 +111,7 @@ tlz.pageControllers = {
 	"/pages/settings.html": {
 		async load() {
 			changeSettingsTab(window.location.hash || "#general");
+			renderPasswordForm();
 
 			// next, load settings and populate fields
 

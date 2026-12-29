@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<title>Lifestrand</title>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1.0">
+		<meta name="theme-color" content="#002848">
+		<link rel="icon" type="image/png" sizes="96x96" href="/resources/images/lifestrand-96.png">
+		<link rel="apple-touch-icon" href="/resources/images/lifestrand-180.png">
+		<link rel="stylesheet" href="/resources/css/vendor/tabler.min.css">
+		<script src="/resources/js/login.js" defer></script>
+	</head>
+	<body class="d-flex flex-column">
+		<div class="page page-center">
+			<div class="container container-tight py-4">
+				<div class="text-center mb-4">
+					<img src="/resources/images/lifestrand-180.png" width="72" height="72" alt="Lifestrand">
+				</div>
+				<form class="card card-md" id="login" method="post">
+					<div class="card-body">
+						<input type="text" autocomplete="username" value="lifestrand" class="d-none" readonly>
+						<label class="form-label" for="password">Password</label>
+						<input type="password" id="password" class="form-control" autocomplete="current-password" required autofocus>
+						<div class="text-danger mt-2" id="login-error" role="alert"></div>
+						<button type="submit" class="btn btn-primary w-100 mt-3">Log In</button>
+					</div>
+				</form>
+			</div>
+		</div>
+	</body>
+</html>

@@ -47,6 +47,14 @@ async function abortablePost(signal, endpoint, data, method = 'POST') {
 	return myFetch(signal, endpoint, data, method)
 }
 
+// loginIfNeeded shows the login page when the session is over: the server sends it in place of any page.
+function loginIfNeeded(response) {
+	if (response.status == 401) {
+		sessionStorage.clear();
+		window.location.reload();
+	}
+}
+
 async function myFetch(signal, endpoint, data, method) {
 	// disable form inputs if no modal is visible
 	const formFields = $$('form input, form button, form textarea');
@@ -66,6 +74,7 @@ async function myFetch(signal, endpoint, data, method) {
 		body: data,
 		signal: signal
 	}).then(async (response) => {
+		loginIfNeeded(response);
 		if (response.ok) {
 			if (response.headers.get('Content-Type') == 'application/json')
 				return response.json();
@@ -93,6 +102,15 @@ async function myFetch(signal, endpoint, data, method) {
 
 
 const app = {
+	Access() {
+		return get("/api/access");
+	},
+	ChangePassword(current, password) {
+		return post("/api/change-password", { current, password });
+	},
+	NotesKey() {
+		return post("/api/notes-key");
+	},
 	AddEntity(repo_id, entity) {
 		return post("/api/add-entity", { repo_id, entity });
 	},
@@ -116,6 +134,7 @@ const app = {
 	},
 	async IntegrationsUpload(name, file) {
 		const response = await fetch(`/api/integrations-upload?name=${name}`, { method: 'POST', body: file });
+		loginIfNeeded(response);
 		if (!response.ok) throw new Error(`HTTP ${response.status}`);
 		return response.json();
 	},
@@ -443,6 +462,16 @@ async function openRepository(repoPath, createIfNotExist) {
 	await updateItemClasses(true);
 	renderUnfinishedJobsInNav(repo);
 	return repo;
+}
+
+// With a password, "Log Out" ends the session. Without one it closes the timeline, as it always did.
+async function logOut() {
+	if (!(await app.Access()).password) {
+		return closeRepository();
+	}
+	await post("/api/logout");
+	sessionStorage.clear();
+	window.location.replace("/");
 }
 
 async function closeRepository() {

@@ -11,6 +11,7 @@ function changeSettingsTab(target) {
 		elem.classList.add('d-none');
 	});
 	$(target).classList.remove('d-none');
+	$('#settings-footer').classList.toggle('d-none', target == '#password'); // it has its own button
 
 	document.title = `Settings - ${$('h2', target).textContent}`;
 
@@ -191,6 +192,51 @@ class extendDrawBar {
 	}
 }
 
+
+async function renderPasswordForm() {
+	const access = await app.Access();
+	$('#password-form').reset();
+	$('#password-error').innerText = "";
+	$('#password-current-row').classList.toggle('d-none', !access.password || access.off);
+	$('#password-remove').classList.toggle('d-none', !access.password);
+	$('#password-save').innerText = access.password ? "Change password" : "Set password";
+	$('#password-form').classList.remove('d-none');
+}
+
+on('submit', '#password-form', async e => {
+	e.preventDefault();
+	const remove = e.submitter?.id == 'password-remove';
+	const password = remove ? "" : $('#password-new').value;
+	const error = $('#password-error');
+	error.innerText = "";
+	if (!remove && !password) {
+		error.innerText = "Enter the new password";
+		return;
+	}
+	if (!remove && password != $('#password-again').value) {
+		error.innerText = "The two passwords are different";
+		return;
+	}
+	if (remove && !confirm("Remove the password? Anyone who can reach this address will see everything.")) {
+		return;
+	}
+	try {
+		const result = await app.ChangePassword($('#password-current').value, password);
+		if (!result.ok) {
+			error.innerText = result.reason;
+			return;
+		}
+	} catch (err) {
+		error.innerText = err?.error?.message || "Could not save the password";
+		return;
+	}
+	await renderPasswordForm();
+	notify({
+		type: "success",
+		title: remove ? "Password removed" : "Password saved",
+		duration: 2000
+	});
+});
 
 // change tabs
 on('click', '.settings-nav a', e => {

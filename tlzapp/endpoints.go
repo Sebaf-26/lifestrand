@@ -34,6 +34,33 @@ func (app *App) registerCommands() {
 	// TODO: register flags with flag package... and command help... these will probably need to know the payload structure...
 	// TODO: make endpoint URIs consistent with App methods and frontend function names
 	app.commands = map[string]Endpoint{
+		"access": {
+			Handler: app.server.handleAccess,
+			Method:  http.MethodGet,
+			Help:    "Returns whether a password is needed (fork).",
+		},
+		"login": {
+			Handler: app.server.handleLogin,
+			Method:  http.MethodPost,
+			Payload: loginPayload{},
+			Help:    "Starts a session (fork).",
+		},
+		"logout": {
+			Handler: app.server.handleLogout,
+			Method:  http.MethodPost,
+			Help:    "Ends the session (fork).",
+		},
+		"change-password": {
+			Handler: app.server.handleChangePassword,
+			Method:  http.MethodPost,
+			Payload: changePasswordPayload{},
+			Help:    "Sets, changes or removes the password (fork).",
+		},
+		"notes-key": {
+			Handler: app.server.handleNotesKey,
+			Method:  http.MethodPost,
+			Help:    "Creates a key that can only send the notes of Claude Code (fork).",
+		},
 		"add-entity": {
 			Handler: app.server.handleAddEntity,
 			Method:  http.MethodPost,

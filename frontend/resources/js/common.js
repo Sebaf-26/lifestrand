@@ -475,6 +475,7 @@ function connectLog() {
 		}
 		tlz.loggerSocket.retrying = true;
 		setTimeout(connectLog, 500);
+		app.Access().catch(() => {}); // if the session is over, this shows the login page
 	}
 	tlz.loggerSocket.socket.onclose = lostConnection;
 	tlz.loggerSocket.socket.onerror = event => {

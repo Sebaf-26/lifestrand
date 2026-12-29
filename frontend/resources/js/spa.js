@@ -120,7 +120,10 @@ async function navigateSPA(addrBarDestination, scrollToTop) {
 
 	// immediately perform the request, but don't start changing the page until it has faded out
 	// TODO: if URL not found or something, replaceState(null, null, "/") maybe?
-	const promise = fetch(destination).then((response) => response.text());
+	const promise = fetch(destination).then((response) => {
+		loginIfNeeded(response);
+		return response.text();
+	});
 
 	// wait for page to finish fading out before
 	setTimeout(async function() {

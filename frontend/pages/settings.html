@@ -24,6 +24,7 @@
 						<h4 class="subheader">Application</h4>
 						<div class="list-group list-group-transparent">
 							<a href="#general" class="list-group-item list-group-item-action active">General</a>
+							<a href="#password" class="list-group-item list-group-item-action">Password</a>
 							<a href="#demo-mode" class="list-group-item list-group-item-action">Demo Mode</a>
 							<a href="#advanced" class="list-group-item list-group-item-action">Advanced</a>
 						</div>
@@ -48,6 +49,30 @@
 									<input type="text" id="mapbox-api-key" class="form-control w-auto" size="65" placeholder="pk.eyJ1IjoiZHlhbmltIiwiYSI6ImNtNHo0eXkzZ...">
 								</div>
 							</div>
+						</div>
+
+						<div id="password" class="settings-page d-none">
+							<h2 class="mb-4">Password</h2>
+							<form id="password-form" class="d-none">
+								<input type="text" autocomplete="username" value="lifestrand" class="d-none" readonly>
+								<div class="mb-3" id="password-current-row">
+									<label class="form-label" for="password-current">Current password</label>
+									<input type="password" id="password-current" class="form-control" autocomplete="current-password">
+								</div>
+								<div class="mb-3">
+									<label class="form-label" for="password-new">New password</label>
+									<input type="password" id="password-new" class="form-control" autocomplete="new-password" minlength="8" maxlength="128">
+								</div>
+								<div class="mb-3">
+									<label class="form-label" for="password-again">New password, again</label>
+									<input type="password" id="password-again" class="form-control" autocomplete="new-password" maxlength="128">
+								</div>
+								<div class="text-danger mb-3" id="password-error" role="alert"></div>
+								<div class="btn-list">
+									<button type="submit" class="btn btn-primary" id="password-save">Set password</button>
+									<button type="submit" class="btn btn-outline-danger d-none" id="password-remove" formnovalidate>Remove password</button>
+								</div>
+							</form>
 						</div>
 
 						<div id="demo-mode" class="settings-page d-none">
@@ -151,7 +176,7 @@
 						</div>
 
 					</div>
-					<div class="card-footer bg-transparent mt-auto">
+					<div class="card-footer bg-transparent mt-auto" id="settings-footer">
 						<div class="btn-list justify-content-end">
 							<a class="btn">
 								Cancel

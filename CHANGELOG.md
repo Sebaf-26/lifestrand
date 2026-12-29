@@ -2,6 +2,11 @@
 
 Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/timelinize/timelinize).
 
+## 2026-12-29
+
+### Corretto
+- GitHub: le chiavi in sola lettura non vengono più rifiutate come se potessero modificare il codice.
+
 ## 2026-12-27
 
 ### Aggiunto

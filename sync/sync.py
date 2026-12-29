@@ -1143,14 +1143,14 @@ def configura_github(chiave):
         if not repository:
             raise ValueError("This key can't see any repository. Choose All repositories when creating it")
         repository.sort(key=lambda r: not r["private"])
+        modifica = False
         try:
-            # una richiesta vuota, che non può creare niente: chi può solo leggere viene fermato prima
-            leggi_github(chiave, f"/repos/{repository[0]['full_name']}/git/refs", {})
+            # un ramo che parte da un commit inesistente: non può nascere, ma solo a chi può scrivere GitHub risponde che il
+            # commit non c'è. Ogni altro rifiuto non dice niente della chiave: con una in sola lettura può arrivare anche un 422
+            leggi_github(chiave, f"/repos/{repository[0]['full_name']}/git/refs", {"ref": "refs/heads/lifestrand-check", "sha": "0" * 40})
             modifica = True
         except RuntimeError as e:
-            if not re.search(r"HTTP (403|404|409|422)", str(e)):
-                raise
-            modifica = not re.search(r"HTTP (403|404)", str(e))
+            modifica = "object does not exist" in str(e).lower()
         if modifica:
             raise ValueError("This key could also make changes. Set Contents to Read-only")
         try:

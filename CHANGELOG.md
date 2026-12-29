@@ -14,12 +14,14 @@ Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/t
 - Un repository di GitHub che riguarda i propri server si può mostrare anche in Homelab: lo si sceglie nella pagina GitHub e si spunta «Show in Homelab too». In «Changes» compaiono i suoi commit.
 
 ### Modificato
+- Quello che si ascoltava durante un allenamento non occupa più una scheda nella giornata: sono le copertine tonde nell'angolo della scheda dell'allenamento.
 - Nella mappa della giornata, durante un allenamento si vede il percorso registrato dall'orologio invece di quello di Dawarich.
 - Se durante uno spostamento c'è un allenamento, nella giornata si nasconde solo la parte dell'allenamento: quello che viene prima e dopo resta.
 - Gli sticker di WhatsApp non sono più mescolati alle foto in Photos, e nelle chat si vedono interi, senza fumetto e animati.
 - Con una password, «Log Out» chiude la sessione invece dell'archivio.
 
 ### Corretto
+- La mappa riempie sempre tutta la larghezza, anche se la finestra viene allargata.
 - I gruppi con molte persone non compaiono più in Conversations anche come chat vuote.
 - L'anteprima di una chat che finisce con una foto, un audio o una posizione lo dice, invece di «undefined».
 - GitHub: le chiavi in sola lettura non vengono più rifiutate come se potessero modificare il codice.

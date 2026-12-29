@@ -141,8 +141,41 @@
 }
 
 .day-art-workout {
+	position: relative;
 	background: var(--tblr-orange-lt);
 	color: var(--tblr-orange);
+}
+
+/* what was playing: small round covers in the corner, three, then two, then one */
+.day-played {
+	position: absolute;
+	top: 10px;
+	right: 10px;
+	display: grid;
+	grid-template-columns: repeat(3, 30px);
+	gap: 5px;
+	direction: rtl;
+}
+
+.day-played .day-image {
+	width: 30px;
+	height: 30px;
+	border-radius: 50%;
+	overflow: hidden;
+	box-shadow: 0 1px 4px rgb(0 0 0 / .25);
+}
+
+.day-played .day-image:nth-child(6) {
+	grid-area: 3 / 1;
+}
+
+.day-played .icon {
+	width: 18px;
+	height: 18px;
+}
+
+.day-year .day-played {
+	display: none;
 }
 
 /* a speech bubble with the chats inside */

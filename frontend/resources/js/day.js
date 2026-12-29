@@ -97,6 +97,13 @@ async function loadDay(date, movesOutside = () => [], limit = 5000) {
 		relations: [{ not: true, relation_label: "motion" }],
 	});
 	const things = (items || []).filter(item => item.timestamp && item.metadata?.Kind != 'thread' && !['homelab', 'github'].includes(item.metadata?.Type)).map(dayThing);
+	// what was playing during a workout is seen there
+	const heard = new Set();
+	for (const thing of things.filter(t => t.kind == "workout")) {
+		thing.played = workoutPlays(thing.item, things.map(t => t.item));
+		thing.played.forEach(({ own }) => own.forEach(id => heard.add(id)));
+	}
+	things.splice(0, things.length, ...things.filter(t => !heard.has(t.item.id)));
 	// a workout or a train says it better: of a workout only its own part is left out, while the times of a train aren't exact
 	const trips = things.filter(t => t.kind == "trip");
 	const moves = movesOutside(things.filter(t => t.kind == "workout"));
@@ -349,6 +356,12 @@ function dayArt(card) {
 	}
 	case "workout":
 		art.innerHTML = dayIcons[dayWorkouts.find(([words]) => words.test(card.items[0].data_text))?.[1] || "workout"];
+		if (card.played?.length) {
+			const covers = document.createElement('span');
+			covers.className = 'day-played';
+			covers.append(...[...new Set(card.played.map(({ item }) => dayCover(item)))].slice(0, 6).map(src => dayImage(src, dayIcons.music)));
+			art.append(covers);
+		}
 		break;
 	case "move":
 		art.innerHTML = card.walk ? dayIcons.walk : dayIcons.move;

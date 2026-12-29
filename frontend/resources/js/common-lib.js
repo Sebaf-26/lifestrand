@@ -335,6 +335,7 @@ function initMapSingleton() {
 		antialias: true
 	});
 	tlz.map._container.id = 'map'; // the container element we specified above in the Map constructor is stored at tlz.map._container
+	new ResizeObserver(() => tlz.map.resize()).observe(tlz.map._container); // the page can get wider at any time
 	tlz.map.tl_navControl = new mapboxgl.NavigationControl();
 	tlz.map.tl_containers = new Map(); // JS map, not geo map
 	tlz.map.tl_data = {

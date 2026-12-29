@@ -202,13 +202,19 @@ function workoutMap(route, dark) {
 
 // workoutPlayed returns what was playing during the workout: music, podcasts, and what was watched if one didn't go out.
 async function workoutPlayed(item) {
-	const start = dayTime(item), end = dayEnd(item), out = item.metadata.Route || item.metadata.Place == "Outdoor";
+	const start = dayTime(item), end = dayEnd(item);
 	const { items } = await daySearch({
 		classification: ["event", "media"], limit: 1000, sort: "ASC", strict_start_timestamp: true,
 		start_timestamp: start.minus({ hours: 4 }).toISO(), end_timestamp: end.toISO(), // a podcast may have begun long before
 	});
+	return workoutPlays(item, items || []);
+}
+
+// workoutPlays finds among these things what was playing. What is mostly outside the workout isn't only of the workout.
+function workoutPlays(item, items) {
+	const start = dayTime(item), end = dayEnd(item), out = item.metadata.Route || item.metadata.Place == "Outdoor";
 	const played = [];
-	for (const other of items || []) {
+	for (const other of items) {
 		const meta = other.metadata || {}, type = String(meta.Type || "").toLowerCase();
 		const show = meta["Episode Show"] || meta.Audiobook, video = type == "movie" || type == "episode";
 		if (!(type == "track" || meta.Track || show || meta.Episode && !video || video && !out)) continue;
@@ -219,10 +225,13 @@ async function workoutPlayed(item) {
 		const song = daySong(other);
 		const [title, more] = video ? [meta.Show || other.data_text, meta.Show ? (other.data_text || "").replace(`${meta.Show} · `, "") : ""]
 			: show ? [meta.Episode || meta["Audiobook Chapter"] || show, show] : [song.title, song.artist];
-		const last = played[played.length - 1];
+		const last = played[played.length - 1], length = dayEnd(other).diff(dayTime(other), 'seconds').seconds;
+		const own = !known || type == "track" || !!meta.Track || to - from >= length / 2 ? [other.id] : [];
 		// paused and taken up again
-		if (last && last.title == title && last.more == more) last.to = Math.max(last.to, to);
-		else played.push({ title, more, from, to: known ? to : from, video, item: other });
+		if (last && last.title == title && last.more == more) {
+			last.to = Math.max(last.to, to);
+			last.own.push(...own);
+		} else played.push({ title, more, from, to: known ? to : from, video, item: other, own });
 	}
 	return played;
 }

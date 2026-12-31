@@ -1022,7 +1022,7 @@ SELECT * FROM (
 				and()
 				timestamp := nullableUnixMilli(&it.Timestamp)
 				var timeOffset *int
-				if it.Timestamp.Location() != time.Local {
+				if !it.Timestamp.IsZero() && it.Timestamp.Location() != time.Local {
 					_, offsetSec := it.Timestamp.Zone()
 					timeOffset = &offsetSec
 				}

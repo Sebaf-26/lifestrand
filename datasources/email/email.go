@@ -30,6 +30,7 @@ import (
 	"io/fs"
 	"net/mail"
 	"path"
+	"slices"
 	"strings"
 	"time"
 
@@ -64,9 +65,59 @@ func (fi FileImporter) Recognize(_ context.Context, dirEntry timeline.DirEntry, 
 		if ext == extMbox || ext == extEml {
 			rec.Confidence = 1
 		}
+	} else if isProtonExport(dirEntry) {
+		rec.Confidence = 1
 	}
 
 	return rec, nil
+}
+
+// protonMetadataSuffix is the end of the names of the files with the labels of
+// a message in the exports of Proton Mail: "ID.metadata.json" is for "ID.eml".
+const protonMetadataSuffix = ".metadata.json"
+
+// isProtonExport returns whether this folder was made by the export tool of Proton Mail.
+// There are two files for each message, so the messages alone aren't enough to recognize it.
+func isProtonExport(dirEntry timeline.DirEntry) bool {
+	if !dirEntry.FileExists("labels.json") {
+		return false
+	}
+	files, err := dirEntry.ReadDir(".")
+	return err == nil && slices.ContainsFunc(files, func(file fs.DirEntry) bool {
+		return strings.HasSuffix(file.Name(), protonMetadataSuffix)
+	})
+}
+
+// protonLabels are the names that Gmail uses for the labels that all Proton Mail accounts have.
+var protonLabels = map[string]string{
+	"3":  "Trash",
+	"4":  "Spam",
+	"8":  "Drafts",
+	"20": "Category social",
+	"21": "Category promotions",
+}
+
+// skipProtonMessage returns whether the message, from an export of Proton Mail, has a label to skip.
+func skipProtonMessage(fsys fs.FS, filename string, skipLabels []string) bool {
+	if len(skipLabels) == 0 {
+		return false
+	}
+	data, err := fs.ReadFile(fsys, strings.TrimSuffix(filename, path.Ext(filename))+protonMetadataSuffix)
+	if err != nil {
+		return false // from somewhere else
+	}
+	var metadata struct {
+		Payload struct {
+			LabelIDs []string `json:"LabelIDs"`
+		} `json:"Payload"`
+	}
+	if err := json.Unmarshal(data, &metadata); err != nil {
+		return false
+	}
+	return slices.ContainsFunc(metadata.Payload.LabelIDs, func(id string) bool {
+		name, ok := protonLabels[id]
+		return ok && slices.ContainsFunc(skipLabels, func(skip string) bool { return strings.EqualFold(skip, name) })
+	})
 }
 
 // Options configures the data source.
@@ -121,6 +172,10 @@ func (fi FileImporter) FileImport(ctx context.Context, dirEntry timeline.DirEntr
 			}
 			// at checkpointed file; clear checkpoint file so we don't skip remaining files
 			chkpt.File = ""
+		}
+
+		if ext == extEml && skipProtonMessage(dirEntry.FS, fpath, dsOpt.GmailSkipLabels) {
+			return nil
 		}
 
 		file, err := dirEntry.FS.Open(fpath)
@@ -268,7 +323,7 @@ func itemGraphFromEnvelope(m message, opt timeline.ImportParams, dsOpt *Options)
 	labels := strings.Split(m.GetHeader("X-Gmail-Labels"), ",")
 	for _, skipLabel := range dsOpt.GmailSkipLabels {
 		for _, label := range labels {
-			if strings.EqualFold(label, skipLabel) {
+			if strings.EqualFold(strings.TrimSpace(label), skipLabel) {
 				return nil, nil
 			}
 		}

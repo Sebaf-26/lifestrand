@@ -305,6 +305,7 @@ func (app *App) registerCommands() {
 
 	app.registerHandoffCommands()
 	app.registerPersonalFolderCommands()
+	app.registerUploadCommands()
 }
 
 type Endpoint struct {

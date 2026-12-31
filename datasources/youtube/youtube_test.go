@@ -5,6 +5,7 @@ import (
 	"io/fs"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/timelinize/timelinize/timeline"
 	"go.uber.org/zap"
@@ -126,5 +127,24 @@ func TestRecognizeAndImportYouTubeVideoMetadataCSV(t *testing.T) {
 	graph := <-pipeline
 	if graph.Item == nil || graph.Item.Metadata["Title"] != "Example" {
 		t.Fatalf("imported video graph = %#v, want Example metadata", graph)
+	}
+}
+
+func TestItalianExport(t *testing.T) {
+	for text, expect := range map[string]string{
+		"Hai guardato Un video 31 dic 2026, 15:04:05 CET":      "2026-12-31T14:04:05Z",
+		"Hai guardato Un video 1 ago 2021, 9:04:05 CEST":       "2021-08-01T07:04:05Z",
+		"Hai cercato una cosa 5 mag 2020, 23:04:05 GMT+02:00":  "2020-05-05T21:04:05Z",
+		"Watched A video Dec 31, 2026, 3:04:05 PM CET Details": "2026-12-31T14:04:05Z",
+	} {
+		if actual := parseActivityTimestamp(text).UTC().Format(time.RFC3339); actual != expect {
+			t.Errorf("%s: expected %s, got %s", text, expect, actual)
+		}
+	}
+	if kindForPath("Takeout/YouTube e YouTube Music/playlist/Vacanze-video.csv") != kindPlaylistCSV {
+		t.Error("expected the Italian playlist to be recognized")
+	}
+	if name := playlistNameFromFile("playlist/Vacanze-video.csv"); name != "Vacanze" {
+		t.Errorf("unexpected playlist name %q", name)
 	}
 }

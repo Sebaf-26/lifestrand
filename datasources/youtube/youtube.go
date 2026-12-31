@@ -3,6 +3,7 @@
 package youtube
 
 import (
+	"bytes"
 	"context"
 	"encoding/csv"
 	"fmt"
@@ -11,6 +12,8 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -63,7 +66,31 @@ func (Importer) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ timel
 			}
 		}
 	}
+	if isLocalizedActivity(dirEntry) {
+		return timeline.Recognition{Confidence: 1}, nil
+	}
 	return timeline.Recognition{}, nil
+}
+
+// isLocalizedActivity returns whether this is a page of activity in an export that isn't in
+// English. The names depend on the language, but the pages are always in the subfolders of a
+// product, like "Takeout/Le mie attività/Maps/Le mie attività.html", and look the same inside.
+func isLocalizedActivity(dirEntry timeline.DirEntry) bool {
+	if dirEntry.IsDir() || !strings.EqualFold(path.Ext(dirEntry.Name()), ".html") {
+		return false
+	}
+	parts := strings.Split(filepath.ToSlash(dirEntry.FullPath()), "/")
+	if len(parts) < 4 || parts[len(parts)-4] != "Takeout" {
+		return false
+	}
+	file, err := dirEntry.Open(".")
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+	const enough = 1 << 20 // the page starts with a lot of styles
+	start, err := io.ReadAll(io.LimitReader(file, enough))
+	return err == nil && bytes.Contains(start, []byte(`class="outer-cell`))
 }
 
 func (i *Importer) FileImport(ctx context.Context, dirEntry timeline.DirEntry, params timeline.ImportParams) error {
@@ -76,6 +103,9 @@ func (i *Importer) FileImport(ctx context.Context, dirEntry timeline.DirEntry, p
 	}
 	if kind := kindForPath(dirEntry.Filename); kind != kindUnknown {
 		return i.importFile(ctx, dirEntry.FS, dirEntry.Filename, kind, params, dsOpt)
+	}
+	if isLocalizedActivity(dirEntry) {
+		return i.importFile(ctx, dirEntry.FS, dirEntry.Filename, kindActivityHTML, params, dsOpt)
 	}
 	if !dirEntry.IsDir() {
 		return fmt.Errorf("unrecognized YouTube export path %q", dirEntry.Filename)
@@ -126,6 +156,9 @@ func kindForPath(filename string) fileKind {
 	if strings.Contains(normalized, "/youtube and youtube music/playlists/") && strings.HasSuffix(normalized, ".csv") {
 		return kindPlaylistCSV
 	}
+	if strings.Contains(normalized, "/youtube e youtube music/playlist/") && strings.HasSuffix(normalized, ".csv") {
+		return kindPlaylistCSV // in Italian
+	}
 	if strings.Contains(normalized, "/youtube and youtube music/videos/") && strings.HasSuffix(normalized, "/video metadata.csv") {
 		return kindVideoMetadataCSV
 	}
@@ -142,6 +175,8 @@ func (i *Importer) importActivityHTML(ctx context.Context, fsys fs.FS, filename 
 	if err != nil {
 		return fmt.Errorf("parsing YouTube activity HTML: %w", err)
 	}
+
+	doc.Find("br").ReplaceWithHtml("\n") // otherwise the date is attached to the title
 
 	owner := timeline.Entity{ID: dsOpt.OwnerEntityID}
 	rowNumber := 0
@@ -234,6 +269,9 @@ func (i *Importer) importPlaylistCSV(ctx context.Context, fsys fs.FS, filename s
 				playlistTitle = candidate
 			}
 		}
+		if _, ok := header["video id"]; ok {
+			continue // the names of the columns, in any language
+		}
 		if videoIDIndex < 0 || timeAddedIndex < 0 || videoIDIndex >= len(record) || timeAddedIndex >= len(record) {
 			continue
 		}
@@ -244,6 +282,10 @@ func (i *Importer) importPlaylistCSV(ctx context.Context, fsys fs.FS, filename s
 		when, err := parsePlaylistTimestamp(strings.TrimSpace(record[timeAddedIndex]))
 		if err != nil {
 			return fmt.Errorf("parsing YouTube playlist CSV row %d timestamp: %w", rowNumber, err)
+		}
+		title := playlistTitle
+		if title == "" {
+			title = playlistNameFromFile(filename)
 		}
 		item := &timeline.Item{
 			ID:                   fmt.Sprintf("youtube:playlist:%s:%d", filename, rowNumber),
@@ -258,7 +300,7 @@ func (i *Importer) importPlaylistCSV(ctx context.Context, fsys fs.FS, filename s
 			},
 			Metadata: timeline.Metadata{
 				"Video ID": videoID,
-				"Playlist": playlistTitle,
+				"Playlist": title,
 			},
 		}
 		item.Metadata.Clean()
@@ -372,7 +414,9 @@ func cleanText(value string) string {
 
 var (
 	humanTimestampPattern = regexp.MustCompile(`(?i)\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},\s+\d{4},\s+\d{1,2}:\d{2}:\d{2}\s+(?:AM|PM)\s+(?:[A-Z]{2,5})\b`)
-	rfc3339Pattern        = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b`)
+	// for example "31 dic 2026, 15:04:05 CET"
+	italianTimestampPattern = regexp.MustCompile(`(?i)\b(\d{1,2})\s+(gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)[a-z]*\.?\s+(\d{4}),?\s+(\d{1,2}:\d{2}:\d{2})\s+([A-Z]{2,5}(?:[+-]\d{1,2}(?::\d{2})?)?)`)
+	rfc3339Pattern          = regexp.MustCompile(`\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})\b`)
 )
 
 func parseActivityTimestamp(text string) time.Time {
@@ -380,6 +424,11 @@ func parseActivityTimestamp(text string) time.Time {
 	if len(matches) > 0 {
 		value := matches[len(matches)-1]
 		if parsed, err := parseHumanTimestamp(value); err == nil {
+			return parsed
+		}
+	}
+	if matches := italianTimestampPattern.FindAllStringSubmatch(text, -1); len(matches) > 0 {
+		if parsed, err := parseItalianTimestamp(matches[len(matches)-1]); err == nil {
 			return parsed
 		}
 	}
@@ -394,11 +443,43 @@ func parseActivityTimestamp(text string) time.Time {
 func parseHumanTimestamp(value string) (time.Time, error) {
 	parts := strings.Fields(value)
 	zone := parts[len(parts)-1]
-	offsets := map[string]int{"UTC": 0, "PST": -8 * 60 * 60, "PDT": -7 * 60 * 60, "MST": -7 * 60 * 60, "MDT": -6 * 60 * 60, "CST": -6 * 60 * 60, "CDT": -5 * 60 * 60, "EST": -5 * 60 * 60, "EDT": -4 * 60 * 60}
-	if offset, ok := offsets[strings.ToUpper(zone)]; ok {
+	if offset, ok := zoneOffsets[strings.ToUpper(zone)]; ok {
 		return time.ParseInLocation("Jan 2, 2006, 3:04:05 PM MST", value, time.FixedZone(zone, offset))
 	}
 	return time.Parse("Jan 2, 2006, 3:04:05 PM MST", value)
+}
+
+// zoneOffsets are the seconds from UTC of the time zones in the pages: when
+// parsing a date, the names of the zones aren't enough to know the time.
+var zoneOffsets = map[string]int{
+	"UTC": 0, "GMT": 0, "WET": 0, "WEST": 60 * 60, "BST": 60 * 60,
+	"CET": 60 * 60, "CEST": 2 * 60 * 60, "EET": 2 * 60 * 60, "EEST": 3 * 60 * 60,
+	"PST": -8 * 60 * 60, "PDT": -7 * 60 * 60, "MST": -7 * 60 * 60, "MDT": -6 * 60 * 60,
+	"CST": -6 * 60 * 60, "CDT": -5 * 60 * 60, "EST": -5 * 60 * 60, "EDT": -4 * 60 * 60,
+}
+
+var italianMonths = []string{"gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic"}
+
+// parseItalianTimestamp parses what italianTimestampPattern found.
+func parseItalianTimestamp(match []string) (time.Time, error) {
+	month := slices.Index(italianMonths, strings.ToLower(match[2])) + 1
+	zone := strings.ToUpper(match[5])
+	offset, ok := zoneOffsets[zone]
+	if !ok {
+		// "GMT+1", "GMT+01:00"
+		hours, minutes, _ := strings.Cut(strings.TrimPrefix(strings.TrimPrefix(zone, "GMT"), "UTC"), ":")
+		h, err := strconv.Atoi(hours)
+		if err != nil {
+			return time.Time{}, fmt.Errorf("unknown time zone %q", zone)
+		}
+		m, _ := strconv.Atoi(minutes)
+		if strings.HasPrefix(hours, "-") {
+			m = -m
+		}
+		offset = (h*60 + m) * 60
+	}
+	value := fmt.Sprintf("%s-%02d-%s %s", match[3], month, match[1], match[4])
+	return time.ParseInLocation("2006-01-2 15:04:05", value, time.FixedZone(zone, offset))
 }
 
 func parsePlaylistTimestamp(value string) (time.Time, error) {
@@ -420,10 +501,32 @@ func rowValues(fields map[string]int, record []string) map[string]string {
 	return row
 }
 
+// headerAliases are the names of columns in newer exports, and in Italian ones.
+var headerAliases = map[string]string{
+	"id video":                          "video id",
+	"playlist video creation timestamp": "time added",
+	"timestamp della creazione del video della playlist": "time added",
+}
+
+// playlistNameFromFile returns the title of a playlist in the exports that only have it
+// in the name of the file, like "Holidays-videos.csv" or "Vacanze-video.csv".
+func playlistNameFromFile(filename string) string {
+	name := strings.TrimSuffix(path.Base(filename), path.Ext(filename))
+	for _, suffix := range []string{"videos", "video"} {
+		if stem, ok := strings.CutSuffix(name, suffix); ok && strings.TrimRight(stem, "- ") != "" {
+			return strings.TrimRight(stem, "- ")
+		}
+	}
+	return name
+}
+
 func headerIndexes(record []string) map[string]int {
 	indexes := make(map[string]int, len(record))
 	for index, field := range record {
 		name := strings.ToLower(strings.TrimSpace(strings.TrimPrefix(field, "\ufeff")))
+		if alias, ok := headerAliases[name]; ok {
+			name = alias
+		}
 		if name != "" {
 			indexes[name] = index
 		}

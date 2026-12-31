@@ -2,6 +2,24 @@
 
 Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/timelinize/timelinize).
 
+## 2026-12-31
+
+### Aggiunto
+- «Upload files» in Import/Integrations: i file da importare si caricano dal browser, anche molto grandi e più di uno insieme. Se la connessione cade, il caricamento riprende da dove era.
+- Dopo il caricamento si sceglie cosa importare, parte per parte: per Google Takeout sono Gmail, Google Photos, calendari, contatti, posizioni, attività, e di YouTube i video caricati, la cronologia e le playlist. Ciò che non si può importare è elencato a parte.
+- Le mail si possono importare senza promozioni e social. Spam, cestino e bozze restano sempre fuori.
+- Proton Mail: si carica lo zip della cartella creata dal suo programma di esportazione.
+- I file caricati si eliminano dalla stessa pagina quando non servono più.
+
+### Modificato
+- «Files and folders» ora si chiama «Files on the server», perché mostra solo i file che sono già lì.
+
+### Corretto
+- Google Takeout in italiano: vengono riconosciuti playlist, cronologia, attività, contatti e posizioni, con le date giuste.
+- Le attività di Google senza spazio tra titolo e data non restano più senza data.
+- Le foto lette da uno zip non vengono più scambiate per Live Photo con un video che non esiste.
+- Importando di nuovo gli stessi file, quelli senza data non si duplicano più.
+
 ## 2026-12-29
 
 ### Aggiunto

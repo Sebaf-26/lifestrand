@@ -1,0 +1,77 @@
+<title>Upload files</title>
+
+<div class="page-header d-print-none">
+	<div class="container-xl">
+		<h2 class="page-title">Upload files</h2>
+	</div>
+</div>
+
+<div class="page-body">
+	<div class="container-xl">
+		<div class="col-lg-8">
+
+			<label id="upload-drop" class="card card-link d-block text-center p-5 mb-3">
+				<span class="h3 d-block mb-1">Choose files or drop them here</span>
+				<span class="text-secondary">Google Takeout, Proton Mail, Instagram, Facebook, WhatsApp, Spotify, calendars</span>
+				<input type="file" id="upload-input" class="visually-hidden" multiple>
+			</label>
+			<div id="upload-error" class="text-danger mb-3" role="alert"></div>
+
+			<div id="upload-files" class="card mb-4 d-none">
+				<div class="list-group list-group-flush"></div>
+				<div class="card-footer d-flex align-items-center">
+					<span id="upload-total" class="text-secondary me-auto"></span>
+					<button type="button" id="upload-delete" class="btn btn-sm">Delete files</button>
+				</div>
+			</div>
+
+			<div id="upload-status" class="text-secondary mb-4" role="status"></div>
+
+			<div id="upload-choice" class="d-none">
+				<div class="d-flex align-items-center mb-3">
+					<h2 class="mb-0 me-auto">What to import</h2>
+					<button type="button" id="upload-all" class="btn btn-sm">Select all</button>
+				</div>
+				<div class="card mb-3">
+					<div id="upload-parts" class="list-group list-group-flush"></div>
+				</div>
+				<details id="upload-ignored" class="text-secondary mb-3">
+					<summary></summary>
+					<div class="mt-2"></div>
+				</details>
+				<button type="button" id="upload-import" class="btn btn-primary" disabled>Import</button>
+			</div>
+
+		</div>
+	</div>
+</div>
+
+<template id="tpl-upload-file">
+	<div class="list-group-item">
+		<div class="d-flex">
+			<span class="upload-name text-truncate me-auto"></span>
+			<span class="upload-size text-secondary text-nowrap ms-3"></span>
+		</div>
+		<div class="progress progress-sm mt-2">
+			<div class="progress-bar" role="progressbar" aria-label="Uploaded" aria-valuemin="0" aria-valuemax="100"></div>
+		</div>
+	</div>
+</template>
+
+<template id="tpl-upload-part">
+	<div class="list-group-item">
+		<label class="d-flex align-items-center mb-0">
+			<input type="checkbox" class="form-check-input m-0 me-3 upload-part-check">
+			<span class="avatar avatar-sm me-3 bg-transparent shadow-none"></span>
+			<span class="me-auto">
+				<span class="upload-part-name d-block"></span>
+				<span class="upload-part-note text-warning small"></span>
+			</span>
+			<span class="upload-part-size text-secondary text-nowrap ms-3"></span>
+		</label>
+		<label class="form-check mt-2 mb-0 ms-5 upload-part-promotions d-none">
+			<input type="checkbox" class="form-check-input" checked>
+			<span class="form-check-label">Leave out promotions and social</span>
+		</label>
+	</div>
+</template>

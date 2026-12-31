@@ -58,6 +58,13 @@ import (
 	and to extract 4 bytes earlier to the end of the file.
 */
 
+// isFile returns whether there is a file with this name. In archives, it's not enough that
+// something exists: "IMG_1" is reported as a folder only because of "IMG_1.jpg".
+func isFile(fsys fs.FS, name string) bool {
+	info, err := fs.Stat(fsys, name)
+	return err == nil && !info.IsDir()
+}
+
 // IsSidecarVideo returns true if the given filePath is a video file that accompanies a separate but related
 // picture file as its "motion picture" or "live photo".
 func IsSidecarVideo(fsys fs.FS, filePath string) bool {
@@ -76,14 +83,14 @@ func IsSidecarVideo(fsys fs.FS, filePath string) bool {
 				imgExt = strings.ToLower(imgExt)
 			}
 			imageFilename := strings.TrimSuffix(filePath, vidExt) + imgExt
-			if timeline.FileExistsFS(fsys, imageFilename) {
+			if isFile(fsys, imageFilename) {
 				return true
 			}
 		}
 	case ".mp":
 		// "PXL_1234.MP" is a sidecar for "PXL_1234.MP.jpg"
-		if timeline.FileExistsFS(fsys, filePath+".jpg") || timeline.FileExistsFS(fsys, filePath+".JPG") ||
-			timeline.FileExistsFS(fsys, filePath+".jpeg") || timeline.FileExistsFS(fsys, filePath+".JPEG") {
+		if isFile(fsys, filePath+".jpg") || isFile(fsys, filePath+".JPG") ||
+			isFile(fsys, filePath+".jpeg") || isFile(fsys, filePath+".JPEG") {
 			return true
 		}
 	}
@@ -119,7 +126,7 @@ func ConnectMotionPhoto(logger *zap.Logger, fsys fs.FS, pictureFile string, ig *
 
 	// look for sidecar first by checking old style Google Photos / Google cameras .MP.jpg extensions
 	if strings.HasSuffix(strings.ToLower(itemPathNoExt), ".mp") {
-		if timeline.FileExistsFS(fsys, itemPathNoExt) {
+		if isFile(fsys, itemPathNoExt) {
 			sidecarName = itemPathNoExt
 		}
 	}
@@ -141,7 +148,7 @@ func ConnectMotionPhoto(logger *zap.Logger, fsys fs.FS, pictureFile string, ig *
 		}
 		for _, livePhotoExt := range livePhotoExts {
 			trySidecarName := itemPathNoExt + livePhotoExt
-			if timeline.FileExistsFS(fsys, trySidecarName) {
+			if isFile(fsys, trySidecarName) {
 				sidecarName = trySidecarName
 				break
 			}

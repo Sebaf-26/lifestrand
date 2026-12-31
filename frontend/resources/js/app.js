@@ -141,6 +141,25 @@ const app = {
 	IntegrationsSync(name) {
 		return post("/api/integrations-sync", { name });
 	},
+	Uploads() {
+		return get("/api/uploads");
+	},
+	async Upload(file, offset, piece) {
+		const query = new URLSearchParams({ name: file.name, size: file.size, offset });
+		const response = await fetch(`/api/upload?${query}`, { method: 'POST', body: piece });
+		loginIfNeeded(response);
+		if (!response.ok) {
+			const problem = await response.json().catch(() => null);
+			throw Object.assign(new Error(problem?.message || ""), { refused: response.status == 400 });
+		}
+		return response.json();
+	},
+	PlanUploads() {
+		return post("/api/plan-uploads");
+	},
+	DeleteUploads() {
+		return post("/api/delete-uploads");
+	},
 	PersonalFolders(repo_id) {
 		return post("/api/personal-folders", { repo_id });
 	},

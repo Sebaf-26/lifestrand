@@ -3,6 +3,7 @@ package googlelocation
 import (
 	"encoding/json"
 	"path"
+	"path/filepath"
 	"strings"
 
 	"github.com/timelinize/timelinize/timeline"
@@ -44,7 +45,9 @@ var (
 func (FileImporter) recognizeLegacyTakeoutFormat(dirEntry timeline.DirEntry) timeline.Recognition {
 	if dirEntry.IsDir() {
 		// see if it's a Takeout-structured location history (a folder with Records.json in it)
-		if strings.Contains(dirEntry.Name(), "Location History") && dirEntry.FileExists(filenameFromLegacyTakeout) {
+		// (in other languages the folder has another name, so also accept any folder of the export)
+		if (strings.Contains(dirEntry.Name(), "Location History") || path.Base(path.Dir(filepath.ToSlash(dirEntry.FullPath()))) == "Takeout") &&
+			dirEntry.FileExists(filenameFromLegacyTakeout) {
 			return timeline.Recognition{Confidence: 1}
 		}
 	}

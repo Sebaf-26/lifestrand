@@ -60,7 +60,8 @@ func (FileImporter) Recognize(_ context.Context, dirEntry timeline.DirEntry, _ t
 		// if a directory, specifically, a folder for a contact list in a Google Takeout archive,
 		// recognize the whole folder so we can import those profile pictures as well
 		parts := strings.Split(dirEntry.FullPath(), "/")
-		if len(parts) >= 3 && parts[len(parts)-3] == "Takeout" && parts[len(parts)-2] == "Contacts" {
+		// (the name of the folder with the lists depends on the language of the account)
+		if len(parts) >= 3 && parts[len(parts)-3] == "Takeout" {
 			if vcfFilename := parts[len(parts)-1] + ".vcf"; timeline.FileExistsFS(dirEntry.FS, path.Join(dirEntry.Filename, vcfFilename)) {
 				pathInFS = vcfFilename
 			} else {

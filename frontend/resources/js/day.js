@@ -2,6 +2,7 @@
 
 const dayMomentGap = 30;   // minutes with nothing after which a new moment begins
 const dayMomentLong = 180; // minutes after which a moment is divided, if there is a shorter pause to do it
+const dayMoveLate = 3;     // minutes after the last known position of a movement in which one may still be on the way
 const dayMargin = 6;       // hours around the day, to see whole the sessions that go past midnight
 const dayMaxPoints = 2000; // of the path on the map
 const dayClasses = ["media", "event", "collection", "message", "email", "social", "note", "document", "bookmark", "page_view"];
@@ -97,18 +98,22 @@ async function loadDay(date, movesOutside = () => [], limit = 5000) {
 		relations: [{ not: true, relation_label: "motion" }],
 	});
 	const things = (items || []).filter(item => item.timestamp && item.metadata?.Kind != 'thread' && !['homelab', 'github'].includes(item.metadata?.Type)).map(dayThing);
-	// what was playing during a workout is seen there
-	const heard = new Set();
-	for (const thing of things.filter(t => t.kind == "workout")) {
-		thing.played = workoutPlays(thing.item, things.map(t => t.item));
-		thing.played.forEach(({ own }) => own.forEach(id => heard.add(id)));
-	}
-	things.splice(0, things.length, ...things.filter(t => !heard.has(t.item.id)));
+	// what was playing during a workout, or while moving, is seen there
+	const hear = (during, span) => {
+		const heard = new Set();
+		for (const thing of during) {
+			thing.played = workoutPlays(span(thing), things.map(t => t.item));
+			thing.played.forEach(({ own }) => own.forEach(id => heard.add(id)));
+		}
+		things.splice(0, things.length, ...things.filter(t => !heard.has(t.item.id)));
+	};
+	hear(things.filter(t => t.kind == "workout"), ({ item }) => workoutSpan(item));
 	// a workout or a train says it better: of a workout only its own part is left out, while the times of a train aren't exact
 	const trips = things.filter(t => t.kind == "trip");
-	const moves = movesOutside(things.filter(t => t.kind == "workout"));
+	const moves = movesOutside(things.filter(t => t.kind == "workout")).filter(m => !trips.some(t => t.start < m.end && t.end > m.start));
+	hear(moves, ({ start, end }) => ({ start, end: end.plus({ minutes: dayMoveLate }), out: true }));
 	things.splice(0, things.length, ...dayAIChats(things, date));
-	things.push(...moves.filter(m => !trips.some(t => t.start < m.end && t.end > m.start)));
+	things.push(...moves);
 	things.sort((a, b) => a.start - b.start);
 	// what began before midnight belongs to the day before, even if it ended today
 	const iso = date.toISODate();
@@ -325,6 +330,15 @@ function dayAIIcon(card) {
 	return icon;
 }
 
+// dayPlayed returns the covers of what was playing in the meantime, if anything was.
+function dayPlayed(card) {
+	if (!card.played?.length) return [];
+	const covers = document.createElement('span');
+	covers.className = 'day-played';
+	covers.append(...[...new Set(card.played.map(({ item }) => dayCover(item)))].slice(0, 6).map(src => dayImage(src, dayIcons.music)));
+	return [covers];
+}
+
 // dayArt returns the picture of a card.
 function dayArt(card) {
 	const art = document.createElement('span');
@@ -356,15 +370,11 @@ function dayArt(card) {
 	}
 	case "workout":
 		art.innerHTML = dayIcons[dayWorkouts.find(([words]) => words.test(card.items[0].data_text))?.[1] || "workout"];
-		if (card.played?.length) {
-			const covers = document.createElement('span');
-			covers.className = 'day-played';
-			covers.append(...[...new Set(card.played.map(({ item }) => dayCover(item)))].slice(0, 6).map(src => dayImage(src, dayIcons.music)));
-			art.append(covers);
-		}
+		art.append(...dayPlayed(card));
 		break;
 	case "move":
 		art.innerHTML = card.walk ? dayIcons.walk : dayIcons.move;
+		art.append(...dayPlayed(card));
 		break;
 	case "messages": {
 		const chats = dayChats(card.items), show = Math.min(chats.length, 3);
@@ -454,7 +464,7 @@ function dayCardElement(card) {
 	if (card.kind == "photos") {
 		el.style.setProperty('--wide', card.items.length >= 5 ? 2.1 : card.items.length >= 3 ? 1.7 : card.items.length == 2 ? 1.5 : 1.25);
 	}
-	if (card.items.length) {
+	if (card.items.length || card.played?.length) {
 		el.addEventListener('click', () => openDayCard(el, card));
 	} else {
 		el.disabled = true; // there is nothing else to see of it
@@ -520,6 +530,14 @@ function openDayCard(el, card) {
 			a.append(image, text);
 			detail.append(a);
 		}
+	} else if (card.kind == "move") {
+		detail.className = 'day-detail day-detail-move';
+		// passing on a song shows on the map where one was
+		const { element } = workoutPlayedElement(card.played, at => {
+			const song = at !== null && card.played.find(({ from, to }) => (from + to) / 2 == at);
+			showDayMoment(song ? { start: card.start.plus({ seconds: song.from }), end: card.start.plus({ seconds: song.to }) } : null);
+		});
+		detail.append(workoutBox('workout', element));
 	} else {
 		detail.className = `day-detail day-detail-${card.kind}`;
 		for (const item of card.items) {

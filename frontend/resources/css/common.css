@@ -1533,7 +1533,8 @@ This way, we only add space below a heading if a description is present.
 	white-space: nowrap;
 }
 
-.day-detail.day-detail-workout {
+.day-detail.day-detail-workout,
+.day-detail.day-detail-move {
 	max-height: none;
 	padding: 0;
 	border-radius: 24px;

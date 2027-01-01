@@ -2,6 +2,14 @@
 
 Modifiche di questo fork rispetto a [timelinize/timelinize](https://github.com/timelinize/timelinize).
 
+## 2027-01-01
+
+### Aggiunto
+- Negli spostamenti («On the move» e «Walk») si vede cosa si stava ascoltando, come negli allenamenti: le copertine tonde spuntano dall'angolo della scheda e, aprendola, c'è l'elenco. Passando su una canzone si vede sulla mappa dove si era.
+
+### Modificato
+- Quello che si ascoltava durante uno spostamento non occupa più una scheda a parte nella giornata. La musica sentita prima o dopo resta nella sua scheda.
+
 ## 2026-12-31
 
 ### Aggiunto

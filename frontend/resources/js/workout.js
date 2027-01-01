@@ -207,12 +207,13 @@ async function workoutPlayed(item) {
 		classification: ["event", "media"], limit: 1000, sort: "ASC", strict_start_timestamp: true,
 		start_timestamp: start.minus({ hours: 4 }).toISO(), end_timestamp: end.toISO(), // a podcast may have begun long before
 	});
-	return workoutPlays(item, items || []);
+	return workoutPlays(workoutSpan(item), items || []);
 }
 
-// workoutPlays finds among these things what was playing. What is mostly outside the workout isn't only of the workout.
-function workoutPlays(item, items) {
-	const start = dayTime(item), end = dayEnd(item), out = item.metadata.Route || item.metadata.Place == "Outdoor";
+const workoutSpan = item => ({ start: dayTime(item), end: dayEnd(item), out: item.metadata.Route || item.metadata.Place == "Outdoor" });
+
+// workoutPlays finds among these things what was playing during a workout, or while moving. What is mostly outside that time isn't only of it.
+function workoutPlays({ start, end, out }, items) {
 	const played = [];
 	for (const other of items) {
 		const meta = other.metadata || {}, type = String(meta.Type || "").toLowerCase();

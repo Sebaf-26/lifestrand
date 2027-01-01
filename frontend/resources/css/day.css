@@ -141,17 +141,19 @@
 }
 
 .day-art-workout {
-	position: relative;
 	background: var(--tblr-orange-lt);
 	color: var(--tblr-orange);
 }
 
 /* what was playing: round covers that stick out of the corner, three, then two, then one */
-.day-card-workout {
+.day-card-workout,
+.day-card-move {
 	z-index: 1;
 }
 
-.day-art-workout {
+.day-art-workout,
+.day-art-move {
+	position: relative;
 	overflow: visible;
 }
 
@@ -436,6 +438,10 @@
 .day-detail > .card {
 	border: 0;
 	box-shadow: none;
+}
+
+.day-detail-move .workout-played {
+	margin-top: 0;
 }
 
 .day-detail-photos,
